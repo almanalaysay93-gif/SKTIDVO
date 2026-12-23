@@ -48,9 +48,12 @@ export function sheetHdBp() {
         if (pulse === null) { $('#hPulse', sheet).focus(); return; }
         const note = $('#hNote', sheet).value.trim();
 
-        const entry = S.logHdBp({ sys, dia, pulse: pulse ?? null, note });
+        const low = S.isLowSys(sys);
+        const advise = () => toast(t('hdbp.lowAdvice'), null, null, { sticky: 'low-bp' });
+        try { S.logHdBp({ sys, dia, pulse: pulse ?? null, note }); }
+        catch (e) { if (low) advise(); throw e; }   // the advice holds even if the reading was not stored
         closeSheet();
-        if (S.isLowSys(entry.sys)) toast(t('hdbp.lowAdvice'), null, null, { sticky: 'low-bp' });
+        if (low) advise();
         else toast(t('hdbp.saved'));
       };
       $('#hSave', sheet).addEventListener('click', save);

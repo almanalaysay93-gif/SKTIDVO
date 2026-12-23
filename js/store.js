@@ -84,12 +84,42 @@ function writeRaw(key, value) {
   }
 }
 
+/** A write did not fit or storage is blocked. Nothing was stored.
+    Thrown so that no caller can go on to say "Saved"; main.js shows the message. */
+export class StorageError extends Error {
+  constructor() { super('storage_full'); this.code = 'storage_full'; }
+}
+
+const put = (key, value) => { if (!writeRaw(key, value)) throw new StorageError(); };
+
+/** All of `fn`'s writes to `keys`, or none of them. */
+function atomic(keys, fn) {
+  const before = keys.map(k => [k, localStorage.getItem(k)]);
+  try { return fn(); } catch (e) {
+    // Entries that shrink go first, so the old values fit again.
+    const growth = ([k, v]) => (v ?? '').length - (localStorage.getItem(k) ?? '').length;
+    before.filter(([k, v]) => localStorage.getItem(k) !== v).sort((a, b) => growth(a) - growth(b))
+      .forEach(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)));
+    throw e;
+  }
+}
+
+/** For writes nobody asked for (defaults, lookup cache): failing is fine. */
+function tryWrite(key, value) {
+  try { write(key, value); } catch (e) { if (!(e instanceof StorageError)) throw e; }
+}
+
 /* ---------- sync metadata layer (F-SYNC-01, migration v2) ----------
    List entities keep tombstones in storage; read() hides them, so every
    getter is unchanged. write() diffs against storage: changed/new records
    are stamped (updatedAt/deviceId/deleted:false, syncedAt kept) and queued
    in the outbox; records that disappeared become tombstones. Single-record
-   entities keep their shape; their metadata lives in KEYS.recMeta. */
+   entities keep their shape; their metadata lives in KEYS.recMeta.
+   Records in FIELD_DEFAULTS also note which fields changed here since the
+   last sync (`edits`: {field: {at, base}}), so a merge can keep a newer value
+   from another phone in every field this phone did not touch. No `edits` on a
+   queued record = unknown (older app version, or a restored backup): the whole
+   record then wins or loses, as before. */
 
 const LIST_ENTITY = {
   [KEYS.weights]: 'weights', [KEYS.intake]: 'intake', [KEYS.sessions]: 'sessions',
@@ -99,6 +129,10 @@ const LIST_ENTITY = {
 const SINGLE_ENTITY = {
   [KEYS.profile]: 'profile', [KEYS.medLogs]: 'medLogs',
   [KEYS.checklists]: 'checklist', [KEYS.dietLimits]: 'limits'
+};
+const FIELD_DEFAULTS = {
+  [KEYS.profile]: DEFAULT_PROFILE,
+  [KEYS.dietLimits]: { current: null, pending: null, rules: {} }
 };
 export const ENTITY_KEY = Object.fromEntries(
   [...Object.entries(LIST_ENTITY), ...Object.entries(SINGLE_ENTITY)].map(([k, e]) => [e, k]));
@@ -113,7 +147,23 @@ export function deviceId() {
 }
 
 function queue(entity, id) {
-  saveOutbox(enqueue(loadOutbox(localStorage), entity, id), localStorage);
+  return saveOutbox(enqueue(loadOutbox(localStorage), entity, id), localStorage);
+}
+
+function mustQueue(entity, id) { if (!queue(entity, id)) throw new StorageError(); }
+
+/** Fields changed since the last sync, including this write. undefined = unknown. */
+function fieldEdits(key, entity, m, old, value, at) {
+  const defaults = FIELD_DEFAULTS[key];
+  if (!defaults) return undefined;
+  const queued = !!m && loadOutbox(localStorage).some(x => x.entity === entity);
+  if (queued && !m.edits) return undefined;
+  const edits = queued ? { ...m.edits } : {};
+  const was = { ...defaults, ...old };
+  for (const f of Object.keys(value)) {
+    if (stableJson(was[f]) !== stableJson(value[f])) edits[f] = { at, base: edits[f] ? edits[f].base : was[f] ?? null };
+  }
+  return edits;
 }
 
 function read(key, fallback) {
@@ -121,7 +171,11 @@ function read(key, fallback) {
   return LIST_ENTITY[key] && Array.isArray(v) ? v.filter(r => !(r && r.deleted)) : v;
 }
 
-function write(key, value, { clearSynced = false } = {}) {
+function write(key, value, opts) {
+  atomic([key, KEYS.recMeta, KEYS.outbox], () => writeAll(key, value, opts));
+}
+
+function writeAll(key, value, { clearSynced = false } = {}) {
   const now = Date.now();
   if (LIST_ENTITY[key] && Array.isArray(value)) {
     const entity = LIST_ENTITY[key];
@@ -139,15 +193,15 @@ function write(key, value, { clearSynced = false } = {}) {
         continue;
       }
       out.push(stamp(v, { now, deviceId: dev, prev: clearSynced ? null : p }));
-      queue(entity, v.id);
+      mustQueue(entity, v.id);
     }
     for (const [id, p] of prev) {
       if (seen.has(id) || !p) continue;
       if (p.deleted) { out.push(p); continue; }
       out.push(stamp(p, { now, deviceId: dev, deleted: true, prev: p }));
-      queue(entity, id);
+      mustQueue(entity, id);
     }
-    return writeRaw(key, out);
+    return put(key, out);
   }
   if (SINGLE_ENTITY[key]) {
     const entity = SINGLE_ENTITY[key];
@@ -155,13 +209,16 @@ function write(key, value, { clearSynced = false } = {}) {
     const m = metas[entity];
     const old = readRaw(key, undefined);
     if (!m || clearSynced || old === undefined || stableJson(old) !== stableJson(value)) {
-      metas[entity] = { updatedAt: now, deviceId: deviceId(),
+      // Later than the version the server gave us, even if that phone's clock runs fast.
+      const at = !clearSynced && m && Number.isFinite(m.syncedAt) ? Math.max(now, m.updatedAt + 1) : now;
+      const edits = clearSynced ? undefined : fieldEdits(key, entity, m, old, value, at);
+      metas[entity] = { updatedAt: at, deviceId: deviceId(), ...(edits ? { edits } : {}),
         ...(!clearSynced && m && Number.isFinite(m.syncedAt) ? { syncedAt: m.syncedAt } : {}) };
-      writeRaw(KEYS.recMeta, metas);
-      queue(entity, entity);
+      put(KEYS.recMeta, metas);
+      mustQueue(entity, entity);
     }
   }
-  return writeRaw(key, value);
+  put(key, value);
 }
 
 /* ---------- sync access (used by the sync engine; no re-enqueue) ---------- */
@@ -177,18 +234,18 @@ export function syncRecords(entity) {
   return [{ id: entity, value: v, deleted: false, ...m }];
 }
 
-/** Replace stored records from a merge result without queueing them. */
+/** Replace stored records from a merge result without queueing them.
+    Throws StorageError, so the engine keeps its cursor and asks again. */
 export function applySyncRecords(entity, records) {
   const key = ENTITY_KEY[entity];
   if (!key) return false;
-  if (LIST_ENTITY[key]) { writeRaw(key, records); emit(); return true; }
+  if (LIST_ENTITY[key]) { put(key, records); emit(); return true; }
   const r = records[0];
   if (!r) return false;
   const metas = readRaw(KEYS.recMeta, {});
   const { value, id, deleted, ...meta } = r;
   metas[entity] = meta;
-  writeRaw(KEYS.recMeta, metas);
-  writeRaw(key, value);
+  atomic([key, KEYS.recMeta], () => { put(KEYS.recMeta, metas); put(key, value); });
   emit();
   return true;
 }
@@ -514,7 +571,7 @@ const DEFAULT_MEDS = [
 export function getMedications() {
   const list = read(KEYS.medications, null);
   if (list === null) {
-    write(KEYS.medications, DEFAULT_MEDS);
+    tryWrite(KEYS.medications, DEFAULT_MEDS);
     return DEFAULT_MEDS;
   }
   return list;
@@ -574,7 +631,7 @@ export function getTodayChecklist() {
   const today = dayKey();
   if (!stored[today]) {
     stored[today] = DEFAULT_CHECKLIST;
-    write(KEYS.checklists, stored);
+    tryWrite(KEYS.checklists, stored);
   }
   return stored[today];
 }
@@ -733,7 +790,7 @@ export function cacheFoods(items) {
   const fresh = items.map(f => ({ name: f.name, source: f.source, ref: f.ref ?? null, per100: cleanPer100(f.per100), ts: Date.now() }));
   const seen = new Set(fresh.map(keyOf));
   const rest = getFoodCache().filter(f => !seen.has(keyOf(f)));
-  write(KEYS.foodCache, [...fresh, ...rest].slice(0, FOOD_CACHE_CAP));
+  tryWrite(KEYS.foodCache, [...fresh, ...rest].slice(0, FOOD_CACHE_CAP));
 }
 
 export function searchFoodCache(q) {
@@ -1098,18 +1155,10 @@ export function importAll(data) {
   const reset = resetApprovals(next.labs, next.dietLimits);
   next.labs = reset.labs;
   next.dietLimits = reset.limits;
-  write(KEYS.profile,     next.profile, { clearSynced: true });
-  write(KEYS.weights,     next.weights, { clearSynced: true });
-  write(KEYS.intake,      next.intake, { clearSynced: true });
-  write(KEYS.sessions,    next.sessions, { clearSynced: true });
-  write(KEYS.medications, next.medications, { clearSynced: true });
-  write(KEYS.medLogs,     next.medLogs, { clearSynced: true });
-  write(KEYS.hdBp,        next.hdBp, { clearSynced: true });
-  write(KEYS.foodsCustom, next.foodsCustom, { clearSynced: true });
-  write(KEYS.dietLog,     next.dietLog, { clearSynced: true });
-  write(KEYS.foodCache,   next.foodCache, { clearSynced: true });
-  write(KEYS.labs,        next.labs, { clearSynced: true });
-  write(KEYS.dietLimits,  next.dietLimits, { clearSynced: true });
+  // One failure undoes them all: half a restore would mix two histories.
+  atomic([...Object.keys(next).map(k => KEYS[k]), KEYS.recMeta, KEYS.outbox], () => {
+    for (const k of Object.keys(next)) write(KEYS[k], next[k], { clearSynced: true });
+  });
   emit();
   return {
     weights: next.weights.length,

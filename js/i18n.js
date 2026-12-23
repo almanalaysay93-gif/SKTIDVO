@@ -206,6 +206,7 @@ const STRINGS = {
     'fluid.other': 'Lain pa',
     'fluid.customTitle': 'Pila ka mililiter?',
     'fluid.added': 'Nadugang',
+    'common.notSaved': 'Wala ma-save. Puno na ang storage sa kini nga phone. Isulat una sa papel, dayon paghawan og espasyo ug sulayi pag-usab.',
     'fluid.removed': 'Natangtang',
 
     'weight.title': 'Timbang',
@@ -625,6 +626,7 @@ const STRINGS = {
     'fluid.other': 'Iba pa',
     'fluid.customTitle': 'Ilang mililiter?',
     'fluid.added': 'Naidagdag',
+    'common.notSaved': 'Hindi na-save. Puno na ang storage ng phone na ito. Isulat muna sa papel, pagkatapos magbakante ng espasyo at subukan muli.',
     'fluid.removed': 'Natanggal',
 
     'weight.title': 'Timbang',
@@ -1044,6 +1046,7 @@ const STRINGS = {
     'fluid.other': 'Other',
     'fluid.customTitle': 'How many millilitres?',
     'fluid.added': 'Added',
+    'common.notSaved': 'Not saved. This phone\'s storage is full. Write it on paper for now, then free up space and try again.',
     'fluid.removed': 'Removed',
 
     'weight.title': 'Weight',

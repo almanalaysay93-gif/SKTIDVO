@@ -5,7 +5,7 @@ import { exportBackup } from './features/backup.js';
 import { calOpenGoogle, calSchedule, calSessions, calWeighIn } from './features/cal-export.js';
 import { installPrompt, setInstallPrompt, syncInstallUi } from './features/install.js';
 import { printSummary } from './features/print.js';
-import { setLang, t } from './i18n.js';
+import { getLang, setLang, t } from './i18n.js';
 import { go, render } from './router.js';
 import { sheetCalibrate } from './sheets/calibrate.js';
 import { sheetCustomDrink } from './sheets/drink.js';
@@ -80,8 +80,9 @@ export function onClick(e) {
   }
 
   if (el.dataset.lang) {
+    const was = getLang();
     setLang(el.dataset.lang);
-    S.saveProfile({ lang: el.dataset.lang });
+    try { S.saveProfile({ lang: el.dataset.lang }); } catch (e) { setLang(was); throw e; }
     return;                                   // store emit() triggers render
   }
 

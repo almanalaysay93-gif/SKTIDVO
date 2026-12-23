@@ -64,6 +64,12 @@ export function boot() {
   if (!VIEWS[view]) setView('today');
   hideSplash();
 
+  // Any save that did not fit throws before its "Saved" message, and lands here.
+  addEventListener('error', e => {
+    if (!(e.error instanceof S.StorageError)) return;
+    e.preventDefault();
+    toast(t('common.notSaved'), null, null, { sticky: 'not-saved' });
+  });
   document.addEventListener('click', onClick);
   wireMotion();
   wireKeys();

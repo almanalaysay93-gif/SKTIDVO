@@ -46,7 +46,8 @@ export function importBackup(file) {
       applyTheme(S.getProfile().theme);
       render();
       toast(`${t('data.restored')} · ${counts.weights}/${counts.intake}/${counts.sessions}`);
-    } catch {
+    } catch (e) {
+      if (e instanceof S.StorageError) throw e;
       toastError(t('data.badFile'));
     }
   };

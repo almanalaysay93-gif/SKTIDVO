@@ -591,7 +591,8 @@ function saveManualLab() {
     S.addLab(lab);
     H.closeSheet();
     H.toast(t('diet.labImported'));
-  } catch {
+  } catch (e) {
+    if (e instanceof S.StorageError) throw e;
     $id('labErr').innerHTML = `${H.icon('alert')}<span>${H.esc(t('diet.labNeedOne'))}</span>`;
   }
 }
@@ -604,7 +605,8 @@ function importLabFile(file) {
       const lab = L.normalizeLabImport(JSON.parse(r.result), 'ocr');
       S.addLab(lab);
       H.toast(t('diet.labImported'));
-    } catch {
+    } catch (e) {
+      if (e instanceof S.StorageError) throw e;
       H.toastError(t('diet.labBad'));
     }
   };

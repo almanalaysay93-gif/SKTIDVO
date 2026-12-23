@@ -12,6 +12,10 @@ import { markAcked, merge, resync } from './merge.js';
 import { ack, nextRetryAt, takeBatch } from './queue.js';
 
 const MAX_PUSH_ROUNDS = 50;
+/* Hold the clinical limits. The server keeps the newest whole record, so these
+   are sent only after a pull has merged the server's copy into ours. */
+const PULL_FIRST = ['profile', 'limits'];
+const sendable = list => list.filter(x => !PULL_FIRST.includes(x.entity));
 
 /** Pure status: {state, pending, lastSyncAt, error}. state ∈
     off | signin | consent | offline | syncing | quota | pending | synced | error.
@@ -57,6 +61,7 @@ export function createEngine(deps) {
   const listeners = new Set();
   let running = false;
   let rerun = false;
+  let wrote = false;             // store changed during a cycle: ours (merge, ack) or the user's
   let attempt = 0;
   let error = null;
   let timer = null;
@@ -92,7 +97,9 @@ export function createEngine(deps) {
 
   const call = (op, body = {}) => {
     const tok = auth.getToken();
-    return api(op, body, tok);
+    // `edits` is this phone's own bookkeeping (store.js).
+    const records = body.records?.map(({ entity, record: { edits, ...record } }) => ({ entity, record }));
+    return api(op, records ? { ...body, records } : body, tok);
   };
 
   function recordIndex(entity) {
@@ -119,9 +126,9 @@ export function createEngine(deps) {
     outbox.save(ack(outbox.load(), done));
   }
 
-  async function pushAll() {
+  async function pushAll(pick = list => list) {
     for (let round = 0; round < MAX_PUSH_ROUNDS; round++) {
-      const list = outbox.load();
+      const list = pick(outbox.load());
       if (!list.length) return;
       const idx = {};
       const get = (entity, id) => (idx[entity] ||= recordIndex(entity)).get(id) || null;
@@ -137,14 +144,14 @@ export function createEngine(deps) {
   async function pullAll() {
     const since = store.getSyncState().cursor || 0;
     const data = await call('pull', { since });
-    await mergeRemote(data.records || [], false);
+    await mergeRemote(data.records || []);
     store.setSyncState({ cursor: Number(data.cursor) || since });
   }
 
   /* One round trip: first outbox batch + pull since cursor + whoami (server op 'sync').
      Returns false when the server predates op 'sync' (bad_op) → caller uses push/pull. */
   async function syncOnce(serverQuota = {}) {
-    const list = outbox.load();
+    const list = sendable(outbox.load());
     const idx = {};
     const get = (entity, id) => (idx[entity] ||= recordIndex(entity)).get(id) || null;
     const { batch, stale } = list.length ? takeBatch(list, get) : { batch: [], stale: [] };
@@ -162,7 +169,7 @@ export function createEngine(deps) {
     const pulled = data.pull || {};
     await mergeRemote(pulled.records || []);
     store.setSyncState({ cursor: Number(pulled.cursor) || since });
-    await pushAll();             // rest of a large outbox (> one batch); pulled next cycle
+    await pushAll();             // held-back records, and the rest of a large outbox; pulled next cycle
     return true;
   }
 
@@ -215,6 +222,7 @@ export function createEngine(deps) {
     if (e && e.status === 401) { auth.clearToken(); error = null; attempt = 0; return; }   // re-auth prompt, no storm
     if (e && e.code === 'no_consent') { store.setSyncState({ consentVersion: undefined }); error = null; return; }
     error = (e && e.code) || 'error';
+    if (error === 'storage_full') return;   // retrying cannot help and would use up today's syncs
     const at = nextRetryAt(now(), attempt, { status: e && e.status, retryAfter: e && e.retryAfter }, rand());
     attempt += 1;
     if (at != null) { cancel(); schedule(at - now()); }
@@ -236,13 +244,15 @@ export function createEngine(deps) {
     }
     if (!consentOk(store.getSyncState(), me) || !isOnline()) return publish();
     running = true;
+    wrote = false;
     publish();
     const serverQuota = {};
     try {
       try {
         if (!(syncOp && await syncOnce(serverQuota))) {
-          await pushAll();
+          await pushAll(sendable);
           await pullAll();
+          await pushAll();
         }
       } catch (e) {
         if (!e || e.code !== 'cursor_too_old') throw e;
@@ -258,11 +268,13 @@ export function createEngine(deps) {
       running = false;
     }
     if (rerun) { rerun = false; return run(); }
+    if (wrote && !error && outbox.load().length) schedule(WRITE_DEBOUNCE_MS);   // the user saved meanwhile
     return publish();
   }
 
   /** Local write happened (store emit): debounce a push if anything is queued. */
   function localWrite() {
+    if (running) { wrote = true; return publish(); }   // storing a sync result must not start, and use up, another
     const q = quota();
     if (q && q.remaining <= 0) return publish();   // saved on the phone; syncs the next day
     if (outbox.load().length && consentOk(store.getSyncState(), email()) && auth.getToken()) schedule(WRITE_DEBOUNCE_MS);
