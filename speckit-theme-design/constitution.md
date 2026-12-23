@@ -11,3 +11,12 @@
 6. **No invented clinical content**: theme work changes presentation only — no new limits, advice, thresholds or copy.
 7. **Offline-safe**: system font fallback; no new runtime network dependency.
 8. **Scope**: token-first; preserve uncommitted diet feature work; mirror to `www/`; no icon PNG changes; no commits.
+
+## Amendment 1 (2026-12-23, user-authorized)
+The Lumia tile UI replaces the look defined above. The original text stays as the record.
+- **Rule 3 (light theme only): superseded.** One fixed black theme. Still no theme picker, and a stored `profile.theme` value is still ignored.
+- **Rule 5 (three-colour palette): superseded.** One fixed colour per section. Warning colours are never used for a section. Warnings still always carry an icon and text.
+- **Clay surface recipe: superseded.** Flat, square tiles with no clay shadows, gradients or rounded corners.
+- Rules 1, 2, 4, 6 and 7 stay in force.
+
+Current design: `lumia/DESIGN.md`, as amended by `lumia/TASTE_REVIEW.md` (the review wins where they differ). User decisions: `lumia/BUILD_BRIEF.md`.

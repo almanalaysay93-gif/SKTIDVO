@@ -76,7 +76,7 @@ export function viewSettings() {
         <p class="hint">${esc(t('settings.idwgHint'))}</p>
       </div>
       <div class="field">
-        <label>${esc(t('settings.schedule'))}</label>
+        <p class="field__label">${esc(t('settings.schedule'))}</p>
         <div class="seg" role="group" aria-label="${esc(t('settings.schedule'))}">
           <button type="button" data-sched="MWF" aria-pressed="${p.schedule === 'MWF'}">MWF</button>
           <button type="button" data-sched="TTS" aria-pressed="${p.schedule === 'TTS'}">TTS</button>
@@ -84,7 +84,7 @@ export function viewSettings() {
         </div>
         ${p.schedule === 'CUSTOM' ? `
         <p class="hint">${esc(t('settings.scheduleCustomHint'))}</p>
-        <div class="seg" role="group" aria-label="${esc(t('settings.scheduleCustom'))}">
+        <div class="seg seg--days" role="group" aria-label="${esc(t('settings.scheduleCustom'))}">
           ${[0, 1, 2, 3, 4, 5, 6].map(dow => `
             <button type="button" data-custom-day="${dow}"
                     aria-pressed="${(p.customDays || []).includes(dow)}">${
@@ -99,29 +99,29 @@ export function viewSettings() {
 
     <h2 class="section-title">${esc(t('scale.title'))}</h2>
     <div class="card">
-      <p class="hint" style="margin-top:0">${esc(t('scale.why'))}</p>
-      <div class="stats" style="margin-bottom:var(--s-3)">
+      <p class="hint">${esc(t('scale.why'))}</p>
+      <div class="stats">
         <div class="stat">
-          <span class="stat__val tnum">${
+          <span class="stat__val">${
             p.scaleCalibratedAt
               ? (p.scaleOffsetKg > 0 ? '+' : '') + nf(p.scaleOffsetKg, 1) + '<small> kg</small>'
               : '—'}</span>
           <p class="stat__key">${esc(t('scale.offset'))}</p>
         </div>
         <div class="stat">
-          <span class="stat__val" style="font-size:var(--t-md);font-weight:600">${
+          <span class="stat__val stat__val--text">${
             p.scaleCalibratedAt ? esc(fmtDate(p.scaleCalibratedAt)) : esc(t('scale.notSet'))}</span>
           <p class="stat__key">${esc(t('scale.title'))}</p>
         </div>
       </div>
-      <button type="button" class="btn btn--ghost" id="btnCalibrate" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnCalibrate">
         ${icon('scale')}<span>${esc(p.scaleCalibratedAt ? t('scale.recalibrate') : t('scale.calibrate'))}</span>
       </button>
     </div>
 
     <h2 class="section-title">${esc(t('cal.title'))}</h2>
     <div class="card">
-      <p class="hint" style="margin-top:0">${esc(t('cal.hint'))}</p>
+      <p class="hint">${esc(t('cal.hint'))}</p>
       <div class="field-row">
         <div class="field">
           <label for="pSessionTime">${esc(t('cal.sessionTime'))}</label>
@@ -132,26 +132,23 @@ export function viewSettings() {
           <input class="input" id="pWeighTime" type="time" value="${esc(p.weighTime)}">
         </div>
       </div>
-      <button type="button" class="btn btn--primary" id="btnCalSchedule" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnCalSchedule">
         ${icon('calendar')}<span>${esc(t('cal.addSchedule'))}</span>
       </button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" id="btnCalWeigh" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnCalWeigh">
         ${icon('scale')}<span>${esc(t('cal.addWeighIn'))}</span>
       </button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" id="btnCalGoogle" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnCalGoogle">
         ${icon('calendar')}<span>${esc(t('cal.openGoogle'))}</span>
       </button>
-      <p class="banner" style="margin-top:var(--s-4)">
+      <p class="banner">
         ${icon('info')}<span>${esc(t('cal.howto'))}</span>
       </p>
 
-      <div style="height:var(--s-2)"></div>
-      <button type="button" class="btn btn--ghost" id="btnCalSessions" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnCalSessions">
         ${icon('download')}<span>${esc(t('cal.addSessions'))}</span>
       </button>
-      <p class="banner">${icon('alert')}<span>${esc(t('cal.warnHealth'))}</span></p>
+      <p class="banner" data-tone="warn">${icon('alert')}<span>${esc(t('cal.warnHealth'))}</span></p>
     </div>
 
     ${syncSection()}
@@ -160,8 +157,8 @@ export function viewSettings() {
 
     <h2 class="section-title">${esc(t('install.title'))}</h2>
     <div class="card" id="installCard">
-      <p class="hint" style="margin-top:0">${esc(t('install.hint'))}</p>
-      <button type="button" class="btn btn--primary" id="btnInstall" hidden>
+      <p class="hint">${esc(t('install.hint'))}</p>
+      <button type="button" class="btn btn--ghost" id="btnInstall" hidden>
         ${icon('phone')}<span>${esc(t('install.btn'))}</span>
       </button>
       <p class="banner" id="installIos" hidden>
@@ -177,17 +174,16 @@ export function viewSettings() {
 
     <h2 class="section-title">${esc(t('settings.data'))}</h2>
     <div class="card">
-      <p class="hint" style="margin-top:0">${esc(t('data.backupHint'))}</p>
-      <button type="button" class="btn btn--primary" id="btnExport" style="width:100%">
+      <p class="hint">${esc(t('data.backupHint'))}</p>
+      <button type="button" class="btn btn--ghost" id="btnExport">
         ${icon('download')}<span>${esc(t('data.backup'))}</span>
       </button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" id="btnImport" style="width:100%">
+      <button type="button" class="btn btn--ghost" id="btnImport">
         ${icon('upload')}<span>${esc(t('data.restore'))}</span>
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-      <div class="row" style="margin-top:var(--s-3)">
+      <div class="row">
         <span class="row__icon">${icon('shield')}</span>
         <span class="row__body">
           <span class="row__title">${esc(t('data.persist'))}</span>
@@ -197,12 +193,11 @@ export function viewSettings() {
     </div>
 
     <div class="card">
-      <p class="hint" style="margin-top:0">${esc(t('settings.exportHint'))}</p>
-      <button type="button" class="btn btn--ghost" id="btnPrint" style="width:100%">
+      <p class="hint">${esc(t('settings.exportHint'))}</p>
+      <button type="button" class="btn btn--ghost" id="btnPrint">
         ${icon('printer')}<span>${esc(t('settings.export'))}</span>
       </button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--danger" id="btnWipe" style="width:100%">
+      <button type="button" class="btn btn--danger" id="btnWipe">
         ${icon('trash')}<span>${esc(t('settings.wipe'))}</span>
       </button>
     </div>

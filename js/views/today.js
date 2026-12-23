@@ -19,12 +19,12 @@ export function reminderBanners(now = Date.now()) {
   let out = localOnlyNote();
   if (shouldShowA2hs({ ios: isIos(), standalone: isStandalone(), dismissed: S.isA2hsDismissed() })) {
     out += `<p class="banner" id="a2hsBanner">${icon('download')}<span>${esc(t('a2hs.ios'))}</span>
-      <button type="button" class="row__btn" id="btnA2hsDismiss" aria-label="${esc(t('a2hs.dismiss'))}">${icon('x')}</button></p>`;
+      <button type="button" class="btn btn--ghost" id="btnA2hsDismiss">${icon('x')}<span>${esc(t('a2hs.dismiss'))}</span></button></p>`;
   }
   const hasData = S.getWeights().length + S.getSessions().length + S.getIntake().length > 0;
   if (shouldShowBackupReminder({ lastBackupAt: S.getLastBackupAt(), now, hasData, signedIn: syncSignedIn() })) {
     out += `<p class="banner" id="backupBanner">${icon('alert')}<span>${esc(t('backup.reminder'))}</span>
-      <button type="button" class="row__btn" id="btnExport" aria-label="${esc(t('backup.now'))}">${icon('download')}</button></p>`;
+      <button type="button" class="btn btn--ghost" id="btnExport">${icon('download')}<span>${esc(t('backup.now'))}</span></button></p>`;
   }
   return out;
 }
@@ -54,7 +54,7 @@ export function statusCard() {
   <section class="status status--${b}" aria-labelledby="statusMsg">
     <p class="status__badge">${icon(badge)}<span>${esc(t('band.' + b))}</span></p>
 
-    <p class="status__num tnum">
+    <p class="status__num">
       ${gain > 0 ? '+' : ''}${nf(gain, 1)}<span class="status__unit"> ${esc(t('common.kg'))}</span>
     </p>
     <p class="status__label">${esc(t('today.gainLabel'))}${gap ? ` · ${gap}d` : ''}</p>
@@ -84,11 +84,9 @@ export function emptyStatus(titleKey, msgKey, action) {
   <section class="status status--empty">
     <p class="status__badge">${icon('info')}<span>${esc(t(titleKey))}</span></p>
     <p class="status__msg">${esc(t(msgKey))}</p>
-    <div style="margin-top:var(--s-4)">
-      <button type="button" class="btn btn--primary" data-empty-action="${action}">
-        ${icon('plus')}<span>${esc(label)}</span>
-      </button>
-    </div>
+    <button type="button" class="btn btn--primary" data-empty-action="${action}">
+      ${icon('plus')}<span>${esc(label)}</span>
+    </button>
   </section>`;
 }
 
@@ -102,17 +100,17 @@ export function fluidLine() {
     <div class="card__head">${icon('droplet')}<h2>${esc(t('fluid.title'))}</h2></div>
     <div class="stats">
       <div class="stat">
-        <span class="stat__val tnum" style="color:${over ? 'var(--danger)' : 'inherit'}">
+        <span class="stat__val${over ? ' over' : ''}">
           ${Math.abs(left)}<small> ${esc(t('common.ml'))}</small>
         </span>
-        <p class="stat__key">${over ? icon('alert', 'stat__alert') + ' ' : ''}${esc(over ? t('fluid.over') : t('fluid.left'))}</p>
+        <p class="stat__key${over ? ' over' : ''}">${over ? icon('alert') + ' ' : ''}${esc(over ? t('fluid.over') : t('fluid.left'))}</p>
       </div>
       <div class="stat">
-        <span class="stat__val tnum">${S.todayIntakeMl()}<small> ${esc(t('common.ml'))}</small></span>
+        <span class="stat__val">${S.todayIntakeMl()}<small> ${esc(t('common.ml'))}</small></span>
         <p class="stat__key">${esc(t('fluid.logTitle'))}</p>
       </div>
     </div>
-    <p class="status__msg" style="margin-top:var(--s-4);font-size:var(--t-lg)">
+    <p class="status__msg">
       ${over || glasses === 0
         ? esc(t('fluid.noneLeft'))
         : `<strong class="tnum">${glasses}</strong> ${esc(glassWord(glasses))}`}
@@ -131,74 +129,68 @@ export function nextHdLabel() {
   return `${days} ${t('reminder.daysFromNow')}`;
 }
 
-/** A tappable summary card. `go` is a view name — clicking it hands off
-    to the tab that owns the actual feature, via the router's existing
-    [data-go] handling. `big` may carry pre-built markup (tnum spans),
-    so it is not escaped here; callers are responsible for esc()ing any
-    raw text before interpolating it in. */
-export function reminderCard({ go, iconName, tone, title, big, sub, tile = false }) {
-  if (tile) {
-    return `
-    <button type="button" class="reminder reminder--tile" data-go="${go}">
-      <span class="reminder__icon${tone ? ` reminder__icon--${tone}` : ''}">${icon(iconName)}</span>
-      <span class="reminder__title">${esc(title)}</span>
-      <span class="reminder__big">${big}</span>
-      ${sub ? `<span class="reminder__sub">${esc(sub)}</span>` : ''}
-    </button>`;
-  }
+/** Home tile. `go` is a view name — the router's [data-go] handling opens it.
+    `name` is the short bottom-bar word; `full` replaces it for screen readers
+    when the short word loses meaning. `big` may carry pre-built markup, so
+    callers esc() any raw text in it. `notice` is a warning: icon + full text. */
+export function reminderCard({ go, iconName, tone, name, full, lead, big, sub, notice, kind = '' }) {
   return `
-  <button type="button" class="reminder" data-go="${go}">
-    <span class="reminder__icon${tone ? ` reminder__icon--${tone}` : ''}">${icon(iconName)}</span>
-    <span class="reminder__body">
-      <span class="reminder__title">${esc(title)}</span>
-      <span class="reminder__big">${big}</span>
-      ${sub ? `<span class="reminder__sub">${esc(sub)}</span>` : ''}
+  <button type="button" class="reminder reminder--tile tile ${kind}" data-go="${go}">
+    ${full ? `<span class="sr-only">${esc(full)}: </span>` : ''}
+    <span class="tile__top">
+      <span class="reminder__icon${tone ? ` reminder__icon--${tone}` : ''}">${icon(iconName)}</span>
+      ${big ? `<span class="tile__val">
+        ${lead ? `<span class="tile__lead">${esc(lead)}</span>` : ''}
+        <span class="reminder__big">${big}</span>
+      </span>` : ''}
     </span>
-    ${icon('chevron-right', 'reminder__chev')}
+    ${sub ? `<span class="reminder__sub">${esc(sub)}</span>` : ''}
+    ${notice ? `<span class="tile__notice">${icon('alert')}<span>${esc(notice)}</span></span>` : ''}
+    <span class="reminder__title"${full ? ' aria-hidden="true"' : ''}>${esc(name)}</span>
   </button>`;
 }
 
 export function fluidReminder() {
   const left = S.fluidLeftMl();
-  const consumed = S.todayIntakeMl();
-  if (left == null) {
-    return reminderCard({
-      go: 'fluid', iconName: 'droplet', title: t('fluid.title'),
-      big: `${consumed}<small style="font-size:var(--t-sm);font-weight:600;color:var(--fg-muted)"> ${esc(t('common.ml'))}</small>`,
-      sub: t('fluid.logTitle'), tile: true
-    });
-  }
+  const base = { go: 'fluid', kind: 'tile--wide', name: t('nav.fluid'), full: t('fluid.title') };
+  const big = limit => `${S.todayIntakeMl()}<small> ${limit}${esc(t('common.ml'))}</small>`;
+  if (left == null) return reminderCard({ ...base, iconName: 'droplet', big: big(''), sub: t('fluid.logTitle') });
   const over = left < 0;
   const glasses = S.glassesLeft();
   return reminderCard({
     // FR006 / theme rule 5: over-limit = alert icon + text label, never colour alone.
-    go: 'fluid', iconName: over ? 'alert' : 'droplet', tone: over ? 'danger' : undefined,
-    title: t('fluid.title'),
-    big: `${consumed}<small style="font-size:var(--t-sm);font-weight:600;color:var(--fg-muted)"> / ${S.getProfile().allowanceMl} ${esc(t('common.ml'))}</small>`,
-    sub: over ? `${Math.abs(left)} ${t('common.ml')} ${t('fluid.over')} · ${t('fluid.noneLeft')}`
-              : `${glasses} ${esc(glassWord(glasses))}`,
-    tile: true
+    ...base, iconName: over ? 'alert' : 'droplet', tone: over ? 'danger' : undefined,
+    big: big(`/ ${S.getProfile().allowanceMl} `),
+    sub: over ? undefined : `${glasses} ${glassWord(glasses)}`,
+    notice: over ? `${Math.abs(left)} ${t('common.ml')} ${t('fluid.over')} · ${t('fluid.noneLeft')}` : undefined
   });
 }
 
 export function weightReminder() {
   const w = S.todayWeight();
   return reminderCard({
-    go: 'weight', iconName: 'scale',
-    title: t('weight.entryTitle'),
-    big: w
-      ? `${nf(w.kg, 1)}<small style="font-size:var(--t-sm);font-weight:600;color:var(--fg-muted)"> ${esc(t('common.kg'))}</small>`
-      : `<span style="font-size:var(--t-md);color:var(--fg-muted)">—</span>`,
-    sub: w ? undefined : t('reminder.notWeighedYet'),
-    tile: true
+    go: 'weight', iconName: 'scale', name: t('nav.weight'), full: t('weight.entryTitle'),
+    big: w ? `${nf(w.kg, 1)}<small> ${esc(t('common.kg'))}</small>` : '—',
+    sub: w ? undefined : t('reminder.notWeighedYet')
+  });
+}
+
+export function medsReminder() {
+  const meds = S.getMedications().filter(m => m.active !== false);
+  const logs = S.todayMedLogs();
+  const taken = meds.filter(m => logs[`${m.id}_default`]).length;
+  return reminderCard({
+    go: 'meds', iconName: 'pill', name: t('nav.meds'),
+    big: meds.length ? `${taken} / ${meds.length}` : '—',
+    sub: t(meds.length ? 'meds.taken' : 'meds.empty')
   });
 }
 
 export function nextHdReminder() {
   const p = S.getProfile();
   return reminderCard({
-    go: 'session', iconName: 'calendar',
-    title: t('session.nextDue'),
+    go: 'session', iconName: 'activity', kind: 'tile--wide tile--text', name: t('nav.session'),
+    lead: t('session.nextDue'),
     big: esc(nextHdLabel()),
     sub: `${p.schedule} · ${p.sessionTime}${p.stationNo ? ` · Station ${p.stationNo}` : ''}`
   });
@@ -211,8 +203,8 @@ export function nextHdReminder() {
    below — and every card is tappable straight through to the tab that
    owns the real data (data-go, handled by the existing router). */
 
-/** Month calendar: dialysis days tinted, today ringed, logged sessions
-    dotted. Read-only overview — only the month-nav arrows are tappable,
+/** Month calendar: dialysis days filled, today white, logged sessions
+    marked with a bar. Read-only overview — only the month-nav arrows are tappable,
     so there's no ambiguity about what tapping a past/future day would
     do. calCursor is module state so prev/next survives re-render. */
 export function calendarCard() {
@@ -244,7 +236,7 @@ export function calendarCard() {
   }
 
   return `
-  <div class="card">
+  <div class="card cal">
     <div class="cal__head">
       <h2>${esc(monthLabel)}</h2>
       <div class="cal__nav">
@@ -259,8 +251,8 @@ export function calendarCard() {
     <div class="cal__grid cal__grid--head">${heads}</div>
     <div class="cal__grid">${cells.join('')}</div>
     <div class="chart-legend">
-      <span><i style="background:var(--brand-tint-2)"></i>${esc(t('today.calSchedDay'))}</span>
-      <span><i class="chart-legend__dot" style="background:var(--brand-dark)"></i>${esc(t('today.calLogged'))}</span>
+      <span><i></i>${esc(t('today.calSchedDay'))}</span>
+      <span><i class="key--logged"></i>${esc(t('today.calLogged'))}</span>
     </div>
   </div>`;
 }
@@ -270,8 +262,10 @@ export function trendsSection() {
     .filter(Boolean);
   if (!cards.length) return '';
   return `
-  <h2 class="section-title">${esc(t('today.trends'))}</h2>
-  ${cards.join('')}`;
+  <div class="trends">
+    <h2 class="section-title">${esc(t('today.trends'))}</h2>
+    ${cards.join('')}
+  </div>`;
 }
 
 export function viewToday() {
@@ -279,8 +273,7 @@ export function viewToday() {
   // there is a baseline to calibrate against.
   const nudge = (S.lastSession() && !S.isCalibrated())
     ? `<p class="banner">${icon('alert')}<span>${esc(t('scale.nudge'))}</span>
-         <button type="button" class="row__btn" id="btnCalibrate"
-                 aria-label="${esc(t('scale.calibrate'))}">${icon('scale')}</button></p>`
+         <button type="button" class="btn btn--ghost" id="btnCalibrate">${icon('scale')}<span>${esc(t('scale.calibrate'))}</span></button></p>`
     : '';
   // No dialysis logged yet means there is no baseline to show a gain
   // against — that prompt now lives solely on the Dialysis tab (where
@@ -291,17 +284,19 @@ export function viewToday() {
   return `
   <div class="view view--today">
     <div class="today-col today-col--main">
-      ${reminderBanners()}
-      ${nudge}
       ${status}
-      <div class="today-grid-2">
+      ${nudge}
+      <div class="tiles">
         ${fluidReminder()}
         ${weightReminder()}
+        ${medsReminder()}
+        ${nextHdReminder()}
+        ${reminderCard(Diet.todayTile())}
+        ${reminderCard({ go: 'settings', iconName: 'settings', kind: 'tile--icon', name: t('nav.settings') })}
       </div>
-      ${Diet.todayCard()}
+      ${reminderBanners()}
     </div>
     <div class="today-col today-col--side">
-      ${nextHdReminder()}
       ${calendarCard()}
       ${trendsSection()}
     </div>

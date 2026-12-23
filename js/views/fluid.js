@@ -37,8 +37,10 @@ export function tiles(list) {
     ${list.map(d => `
       <button type="button" class="drink" data-ml="${d.ml}" data-key="${d.key}">
         ${icon(d.icon)}
-        <span class="drink__name">${esc(t(d.key))}</span>
-        <span class="drink__ml tnum">${d.ml ? d.ml + ' ' + t('common.ml') : '—'}</span>
+        <span>
+          <span class="drink__name">${esc(t(d.key))}</span>
+          ${d.ml ? `<span class="drink__ml tnum">${d.ml} ${esc(t('common.ml'))}</span>` : ''}
+        </span>
       </button>`).join('')}
   </div>`;
 }

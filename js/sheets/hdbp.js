@@ -50,11 +50,11 @@ export function sheetHdBp() {
 
         const entry = S.logHdBp({ sys, dia, pulse: pulse ?? null, note });
         closeSheet();
-        if (S.isLowSys(entry.sys)) toast(t('hdbp.lowAdvice'));
+        if (S.isLowSys(entry.sys)) toast(t('hdbp.lowAdvice'), null, null, { sticky: 'low-bp' });
         else toast(t('hdbp.saved'));
       };
       $('#hSave', sheet).addEventListener('click', save);
-      sheet.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+      sheet.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); save(); } });
     }
   });
 }

@@ -12,9 +12,9 @@ import { t } from '../i18n.js';
 import { configured, engine, getRole, gis, lastEmail, setRole, signOut } from '../sync/client.js';
 import { CONSENT_VERSION } from '../sync/config.js';
 import { $, esc, fmtDate, fmtTime } from '../ui/format.js';
-import { icon } from '../ui/icons.js';
+import { icon, statusChip } from '../ui/icons.js';
 import { closeSheet, openSheet } from '../ui/sheet.js';
-import { toast } from '../ui/toast.js';
+import { toast, toastError } from '../ui/toast.js';
 
 const consentGiven = () => { const u = gis.currentUser(); const st = S.getSyncState(); return !!u && st.consentVersion === CONSENT_VERSION && st.consentEmail === u.email; };
 const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] ?? ''));
@@ -123,29 +123,24 @@ export function syncSection() {
   return `
     <h2 class="section-title">${esc(t('sync.title'))}</h2>
     <div class="card" id="syncCard">
-      <p class="hint" style="margin-top:0">${esc(t('sync.hint'))}</p>
+      <p class="hint">${esc(t('sync.hint'))}</p>
       ${user && consentGiven() ? '' : `<p class="banner">${icon('info')}<span>${esc(t('sync.localOnly'))}</span></p>`}
       <p class="banner sync-line" id="syncStatusLine" role="status" aria-live="polite" data-tone="${l.tone}">${icon(l.icon)}<span>${esc(l.text)}</span></p>
       ${user ? `
         <p class="row__sub">${esc(fill(t('sync.signedInAs'), { email: user.email }))}</p>
         ${s.state === 'consent' ? `
-          <button type="button" class="btn btn--primary" data-sync="consent" style="width:100%">${icon('shield')}<span>${esc(t('consent.review'))}</span></button>` : `
+          <button type="button" class="btn btn--primary" data-sync="consent">${icon('shield')}<span>${esc(t('consent.review'))}</span></button>` : `
           ${s.quota ? `<p class="row__sub" id="syncQuotaLine">${esc(quotaText(s.quota))}</p>` : ''}
-          <button type="button" class="btn btn--primary" data-sync="now" style="width:100%"${syncNowEnabled(s.quota) ? '' : ' disabled'}>${icon('upload')}<span>${esc(t('sync.now'))}</span></button>`}
-        <div style="height:var(--s-3)"></div>
-        <button type="button" class="btn btn--ghost" data-sync="signout" style="width:100%">${icon('x')}<span>${esc(t('sync.signOut'))}</span></button>
-        ${st.consentVersion ? `<div style="height:var(--s-3)"></div>
-        <button type="button" class="btn btn--ghost" data-sync="withdraw" style="width:100%">${icon('shield')}<span>${esc(t('consent.withdraw'))}</span></button>` : ''}
-        <div style="height:var(--s-3)"></div>
-        <button type="button" class="btn btn--danger" data-sync="deleteme" style="width:100%">${icon('trash')}<span>${esc(t('sync.deleteCloud'))}</span></button>
+          <button type="button" class="btn btn--primary" data-sync="now"${syncNowEnabled(s.quota) ? '' : ' disabled'}>${icon('upload')}<span>${esc(t('sync.now'))}</span></button>`}
+        <button type="button" class="btn btn--ghost" data-sync="signout">${icon('x')}<span>${esc(t('sync.signOut'))}</span></button>
+        ${st.consentVersion ? `<button type="button" class="btn btn--ghost" data-sync="withdraw">${icon('shield')}<span>${esc(t('consent.withdraw'))}</span></button>` : ''}
+        <button type="button" class="btn btn--danger" data-sync="deleteme">${icon('trash')}<span>${esc(t('sync.deleteCloud'))}</span></button>
       ` : `
         ${lastEmail() ? `<p class="row__sub">${esc(fill(t('sync.signInAgain'), { email: lastEmail() }))}</p>` : ''}
-        <button type="button" class="btn btn--primary" data-sync="signin" style="width:100%">${icon('shield')}<span>${esc(t(lastEmail() ? 'sync.signInAgainBtn' : 'welcome.signIn'))}</span></button>
-        ${lastEmail() ? `<div style="height:var(--s-3)"></div>
-        <button type="button" class="btn btn--ghost" data-sync="signout" id="btnSignOutSettings" style="width:100%">${icon('x')}<span>${esc(t('sync.signOut'))}</span></button>` : ''}
+        <button type="button" class="btn btn--primary" data-sync="signin">${icon('shield')}<span>${esc(t(lastEmail() ? 'sync.signInAgainBtn' : 'welcome.signIn'))}</span></button>
+        ${lastEmail() ? `<button type="button" class="btn btn--ghost" data-sync="signout" id="btnSignOutSettings">${icon('x')}<span>${esc(t('sync.signOut'))}</span></button>` : ''}
       `}
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" data-sync="privacy" style="width:100%">${icon('info')}<span>${esc(t('privacy.open'))}</span></button>
+      <button type="button" class="btn btn--ghost" data-sync="privacy">${icon('info')}<span>${esc(t('privacy.open'))}</span></button>
     </div>
     ${role && role.clinician ? clinicianSection() : ''}`;
 }
@@ -169,12 +164,11 @@ export function sheetConsent() {
   openSheet({
     title: t('consent.title'),
     body: `
-      <p class="hint" style="margin-top:0">${esc(t('consent.intro'))}</p>
+      <p class="hint">${esc(t('consent.intro'))}</p>
       <div class="privacy">${privacyNoticeHtml()}</div>
       <div class="err" id="consentErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="btn btn--primary" id="consentYes" style="width:100%">${icon('check')}<span>${esc(t('consent.agree'))}</span></button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" id="consentNo" style="width:100%">${esc(t('consent.notNow'))}</button>`,
+      <button type="button" class="btn btn--primary" id="consentYes">${icon('check')}<span>${esc(t('consent.agree'))}</span></button>
+      <button type="button" class="btn btn--ghost" id="consentNo">${esc(t('consent.notNow'))}</button>`,
     onMount: sheet => {
       sheet.querySelector('#consentNo').addEventListener('click', closeSheet);
       sheet.querySelector('#consentYes').addEventListener('click', async e => {
@@ -206,10 +200,9 @@ function offerDelete() {
   openSheet({
     title: t('sync.deleteCloud'),
     body: `
-      <p class="hint" style="margin-top:0">${esc(t('sync.deleteOffer'))}</p>
-      <button type="button" class="btn btn--danger" id="delYes" style="width:100%">${icon('trash')}<span>${esc(t('sync.deleteCloud'))}</span></button>
-      <div style="height:var(--s-3)"></div>
-      <button type="button" class="btn btn--ghost" id="delNo" style="width:100%">${esc(t('sync.keepCloud'))}</button>`,
+      <p class="hint">${esc(t('sync.deleteOffer'))}</p>
+      <button type="button" class="btn btn--danger" id="delYes">${icon('trash')}<span>${esc(t('sync.deleteCloud'))}</span></button>
+      <button type="button" class="btn btn--ghost" id="delNo">${esc(t('sync.keepCloud'))}</button>`,
     onMount: sheet => {
       sheet.querySelector('#delNo').addEventListener('click', closeSheet);
       sheet.querySelector('#delYes').addEventListener('click', () => { closeSheet(); deleteFlow(true); });
@@ -219,14 +212,14 @@ function offerDelete() {
 
 /** FR027: confirm → server deletes all rows for this Google account; local data stays. */
 async function deleteFlow(confirmed = false) {
-  if (!gis.getToken()) { toast(t('sync.state.signin')); return; }
-  if (!navigator.onLine) { toast(t('sync.needOnline')); return; }
+  if (!gis.getToken()) { toastError(t('sync.state.signin')); return; }
+  if (!navigator.onLine) { toastError(t('sync.needOnline')); return; }
   if (!confirmed && !confirm(t('sync.deleteConfirm'))) return;
   try {
     await engine.deleteMe();
     toast(t('sync.deleted'));
   } catch {
-    toast(t('sync.failed'));
+    toastError(t('sync.failed'));
   }
 }
 
@@ -237,7 +230,7 @@ globalThis.addEventListener?.('view:rendered', () => {
 
 /** One tap on our button → Google's sign-in popup. The server verifies the token. */
 export async function signInFlow() {
-  if (!navigator.onLine) { toast(t('sync.needOnline')); return; }
+  if (!navigator.onLine) { toastError(t('sync.needOnline')); return; }
   try {
     await gis.popupSignIn(raw => call('whoami', {}, { idToken: raw }).then(me => { setRole(me); return me; }));
   } catch (err) {
@@ -246,7 +239,7 @@ export async function signInFlow() {
     // Chrome/Safari blocked the popup (not a network failure): tell the patient how to fix it.
     // Short step code so a failure can be reported exactly (no personal data).
     const code = msg.replace(/[^a-z_0-9]/gi, '').slice(0, 40) || 'unknown';
-    toast(t(msg === 'popup_failed' ? 'sync.popupBlocked' : 'sync.signInFailed') + ' [' + code + ']');
+    toastError(t(msg === 'popup_failed' ? 'sync.popupBlocked' : 'sync.signInFailed') + ' [' + code + ']');
     console.warn('[sktidvo sign-in]', code);
   }
 }
@@ -259,8 +252,8 @@ function clinicianSection() {
   return `
     <h2 class="section-title">${esc(t('clin.title'))}</h2>
     <div class="card" id="clinCard">
-      <p class="hint" style="margin-top:0">${esc(t('clin.hint'))}</p>
-      <button type="button" class="btn btn--primary" data-sync="clin-load" style="width:100%">${icon('download')}<span>${esc(t('clin.load'))}</span></button>
+      <p class="hint">${esc(t('clin.hint'))}</p>
+      <button type="button" class="btn btn--ghost" data-sync="clin-load">${icon('download')}<span>${esc(t('clin.load'))}</span></button>
       <div id="clinList">${patients ? patientList() : ''}</div>
     </div>`;
 }
@@ -268,7 +261,7 @@ function clinicianSection() {
 function patientList() {
   if (!patients.length) return `<p class="hint">${esc(t('clin.none'))}</p>`;
   return patients.map(p => `
-    <button type="button" class="row" data-sync="clin-open" data-email="${esc(p.email)}" style="width:100%;text-align:left">
+    <button type="button" class="row" data-sync="clin-open" data-email="${esc(p.email)}">
       <span class="row__icon">${icon('heart-pulse')}</span>
       <span class="row__body"><span class="row__title">${esc(p.name || p.email)}</span><span class="row__sub">${esc(p.email)}</span></span>
       ${icon('chevron-right')}
@@ -276,24 +269,24 @@ function patientList() {
 }
 
 async function loadPatients() {
-  if (!navigator.onLine) { toast(t('clin.needOnline')); return; }
+  if (!navigator.onLine) { toastError(t('clin.needOnline')); return; }
   try {
     const d = await engine.call('patients', {});
     patients = (d.patients || []).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
     const el = $('#clinList');
     if (el) el.innerHTML = patientList();
   } catch (e) {
-    toast(e && e.status === 403 ? t('clin.forbidden') : t('sync.failed'));
+    toastError(e && e.status === 403 ? t('clin.forbidden') : t('sync.failed'));
   }
 }
 
 const LIMIT_KEYS = [['na', 'mg'], ['k', 'mg'], ['p', 'mg'], ['protein', 'g'], ['fluid', 'ml']];
 
 async function openPatient(email) {
-  if (!navigator.onLine) { toast(t('clin.needOnline')); return; }
+  if (!navigator.onLine) { toastError(t('clin.needOnline')); return; }
   let recs;
   try { recs = (await engine.call('patientRecords', { email })).records || []; }
-  catch (e) { toast(e && e.status === 403 ? t('clin.forbidden') : t('sync.failed')); return; }
+  catch (e) { toastError(e && e.status === 403 ? t('clin.forbidden') : t('sync.failed')); return; }
   const labs = recs.filter(r => r.entity === 'labs').map(r => r.record).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const lim = (recs.find(r => r.entity === 'limits') || {}).record || { id: 'limits', value: {} };
   const v = lim.value || {};
@@ -305,7 +298,7 @@ async function openPatient(email) {
       <h3 class="sub-title">${esc(t('diet.labs'))}</h3>
       ${labs.length ? labs.map(l => `
         <div class="lab">
-          <div class="lab__head"><strong class="tnum">${esc(l.date)}</strong><span class="chip chip--${esc(l.status)}">${esc(t('lab.' + l.status))}</span></div>
+          <div class="lab__head"><strong class="tnum">${esc(l.date)}</strong>${statusChip(esc(l.status), esc(t('lab.' + l.status)))}</div>
           <p class="lab__vals">${Object.entries(l.values || {}).filter(([, x]) => x != null).map(([k, x]) => `${esc(t('lab.' + k))} <b class="tnum">${esc(x)}</b>`).join(' · ')}</p>
           ${l.status === 'pending' ? `<div class="btn-pair">
             <button type="button" class="btn btn--ghost" data-clin="approve" data-entity="labs" data-id="${esc(l.id)}">${icon('check')}<span>${esc(t('clinic.approve'))}</span></button>
@@ -321,7 +314,7 @@ async function openPatient(email) {
       ${LIMIT_KEYS.map(([k, u]) => `<div class="field"><label for="cl_${k}">${esc(t('diet.' + k))} (${u})</label>
         <input class="input" id="cl_${k}" type="number" inputmode="decimal" min="0" step="any" value="${num(set[k])}"></div>`).join('')}
       <div class="err" id="clinErr" role="alert" aria-live="polite"></div>
-      <button type="button" class="btn btn--primary" data-clin="saveLimits" style="width:100%">${icon('check')}<span>${esc(t('clin.saveLimits'))}</span></button>`,
+      <button type="button" class="btn btn--primary" data-clin="saveLimits">${icon('check')}<span>${esc(t('clin.saveLimits'))}</span></button>`,
     onMount: sheet => sheet.addEventListener('click', async e => {
       const b = e.target.closest('[data-clin]');
       if (!b || b.disabled) return;
@@ -345,7 +338,7 @@ async function openPatient(email) {
         openPatient(email);
       } catch (err) {
         b.disabled = false;
-        toast(err && err.status === 403 ? t('clin.forbidden') : t('sync.failed'));
+        toastError(err && err.status === 403 ? t('clin.forbidden') : t('sync.failed'));
       }
     })
   });
@@ -360,7 +353,7 @@ export function onSyncClick(e) {
   switch (el.dataset.sync) {
     case 'goSignin': return 'welcome';
     case 'signin': signInFlow(el.dataset.slot || '#gisButton'); break;
-    case 'now': if (engine.canSyncNow()) engine.run(); else toast(t('sync.quotaReached')); break;
+    case 'now': if (engine.canSyncNow()) engine.run(); else toastError(t('sync.quotaReached')); break;
     case 'consent': sheetConsent(); break;
     case 'signout': signOut(); toast(t('sync.signedOut')); break;
     case 'withdraw': withdrawFlow(); break;

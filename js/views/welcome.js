@@ -25,18 +25,17 @@ export function viewWelcome() {
   const user = gis.currentUser();
   return `
   <div class="view welcome">
+    <p>${esc(t('welcome.value'))}</p>
     <img class="welcome__hero" src="assets/skti-building-welcome.jpg"
          alt="SPMC Kidney and Transplant Institute building" width="569" height="539">
-    <h2 class="welcome__title">SKTIDVO</h2>
-    <p class="welcome__value">${esc(t('welcome.value'))}</p>
     <div class="seg" role="group" aria-label="${esc(t('settings.language'))}">
       ${LANGS.map(c => `<button type="button" data-lang="${c}" aria-pressed="${c === getLang()}">${esc(langName(c))}</button>`).join('')}
     </div>
     ${user ? `<p class="banner">${icon('check-circle')}<span>${esc(t('sync.signedInAs').replace('{email}', user.email))}</span></p>
-      <button type="button" class="btn btn--primary" data-go="today" style="width:100%">${esc(t('welcome.continue'))}</button>` : `
-    <button type="button" class="btn btn--primary" data-sync="signin" style="width:100%" ${online ? '' : 'disabled aria-disabled="true"'}>
+      <button type="button" class="btn btn--primary" data-go="today">${esc(t('welcome.continue'))}</button>` : `
+    <button type="button" class="btn btn--primary" data-sync="signin" ${online ? '' : 'disabled aria-disabled="true"'}>
       ${icon('shield')}<span>${esc(online ? t('welcome.signIn') : t('welcome.needsInternet'))}</span></button>
-    <button type="button" class="btn btn--ghost" id="btnWelcomeSkip" style="width:100%">${esc(t('welcome.skip'))}</button>`}
+    <button type="button" class="btn btn--ghost" id="btnWelcomeSkip">${esc(t('welcome.skip'))}</button>`}
     <p class="hint welcome__privacy">${esc(t('welcome.privacy'))}
       <button type="button" class="linklike" data-sync="privacy">${esc(t('privacy.open'))}</button></p>
   </div>`;

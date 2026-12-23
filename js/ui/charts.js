@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 export function miniBars(values, { refValue, dangerAbove } = {}) {
   const n = values.length;
   if (n < 2) return '';
-  const W = 320, H = 96, PAD = 8, gap = 6;
+  const W = 320, H = 120, PAD = 0, gap = 8;   // 120 units = 120px (css .minibars)
   const top = Math.max(...values, refValue || 0, 1) * 1.08;
   const barW = (W - PAD * 2 - gap * (n - 1)) / n;
   const y = v => H - PAD - (v / top) * (H - PAD * 2);
@@ -19,7 +19,7 @@ export function miniBars(values, { refValue, dangerAbove } = {}) {
     const over = dangerAbove != null && v > dangerAbove;
     return `<rect class="bar${over ? ' bar--danger' : ''}"
               x="${x.toFixed(1)}" y="${yTop.toFixed(1)}"
-              width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`;
+              width="${barW.toFixed(1)}" height="${h.toFixed(1)}"/>${over ? `<rect class="bar__cap" x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="4"/>` : ''}`;
   }).join('');
   const ref = refValue != null
     ? `<line class="spark__dry" x1="${PAD}" y1="${y(refValue).toFixed(1)}"
@@ -27,7 +27,7 @@ export function miniBars(values, { refValue, dangerAbove } = {}) {
     : '';
   return `<svg class="minibars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"
        role="img" aria-label="${n} bars, most recent ${nf(values[values.length - 1], 0)}">
-    ${ref}${bars}
+    ${bars}${ref}
   </svg>`;
 }
 
@@ -44,8 +44,9 @@ export function fluidWeekChart() {
     <div class="card__head">${icon('droplet')}<h2>${esc(t('fluid.title'))}</h2></div>
     ${miniBars(totals, { refValue: p.allowanceMl, dangerAbove: p.allowanceMl })}
     <div class="chart-legend">
-      <span><i style="background:var(--brand)"></i>${esc(t('fluid.logTitle'))}</span>
-      <span><i style="background:var(--fg-muted)"></i>${esc(t('today.limitLabel'))}: ${p.allowanceMl} ${esc(t('common.ml'))}</span>
+      <span><i></i>${esc(t('fluid.logTitle'))}</span>
+      ${p.allowanceMl != null && totals.some(v => v > p.allowanceMl) ? `<span class="over">${icon('alert')}${esc(t('fluid.over'))}</span>` : ''}
+      <span><i class="key--line"></i>${esc(t('today.limitLabel'))}: ${p.allowanceMl} ${esc(t('common.ml'))}</span>
     </div>
   </button>`;
 }
@@ -93,7 +94,7 @@ export function sessionUfChart() {
     <div class="card__head">${icon('activity')}<h2>${esc(t('session.title'))}</h2></div>
     ${miniBars(values, {})}
     <div class="chart-legend">
-      <span><i style="background:var(--brand)"></i>${esc(t('session.uf'))}</span>
+      <span><i></i>${esc(t('session.uf'))}</span>
     </div>
   </button>`;
 }
@@ -101,7 +102,7 @@ export function sessionUfChart() {
 export function sparkline(weights, dryKg) {
   if (weights.length < 2) return '';
   const pts = [...weights].reverse();               // oldest → newest
-  const W = 320, H = 120, PAD = 8;
+  const W = 320, H = 140, PAD = 8;
   const vals = pts.map(p => p.kg).concat(dryKg ? [dryKg] : []);
   const min = Math.min(...vals) - 0.5;
   const max = Math.max(...vals) + 0.5;
@@ -112,7 +113,7 @@ export function sparkline(weights, dryKg) {
 
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
   const dots = pts.map((p, i) =>
-    `<circle class="spark__dot" cx="${x(i).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="3.5"/>`).join('');
+    `<path class="spark__dot" d="M${x(i).toFixed(1)},${y(p.kg).toFixed(1)}h0"/>`).join('');
   const dry = dryKg
     ? `<line class="spark__dry" x1="${PAD}" y1="${y(dryKg).toFixed(1)}"
              x2="${W - PAD}" y2="${y(dryKg).toFixed(1)}"/>` : '';
@@ -121,13 +122,12 @@ export function sparkline(weights, dryKg) {
   <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"
        role="img" aria-label="${esc(t('weight.chartTitle'))}: ${pts.length} points,
        ${nf(min + 0.5, 1)}–${nf(max - 0.5, 1)} kg">
-    <line class="spark__grid" x1="${PAD}" y1="${H - PAD}" x2="${W - PAD}" y2="${H - PAD}"/>
     ${dry}
     <path class="spark__line" d="${line}"/>
     ${dots}
   </svg>
   <div class="chart-legend">
-    <span><i style="background:var(--brand)"></i>${esc(t('weight.title'))}</span>
-    ${dryKg ? `<span><i style="background:var(--fg-muted)"></i>${esc(t('weight.dryLine'))} ${nf(dryKg, 1)} kg</span>` : ''}
+    <span><i></i>${esc(t('weight.title'))}</span>
+    ${dryKg ? `<span><i class="key--line"></i>${esc(t('weight.dryLine'))} ${nf(dryKg, 1)} kg</span>` : ''}
   </div>`;
 }

@@ -24,13 +24,13 @@ export function maybeShowInstallPopup({ view }) {
   if (shownThisSession || view === 'welcome') return;
   if (isStandalone() || installLaterActive(Date.now(), readLater())) return;
   shownThisSession = true;
-  const how = installPrompt ? `<button type="button" class="btn btn--primary" id="btnInstallNow" style="width:100%">${esc(t('install.now'))}</button>`
+  const how = installPrompt ? `<button type="button" class="btn btn--primary" id="btnInstallNow">${esc(t('install.now'))}</button>`
     : isIos() ? `<p class="hint">${esc(t('install.ios'))}</p>`
     : `<p class="hint">${esc(t('install.manual'))}</p>`;
   openSheet({
     title: t('install.title'),
     body: `<p>${esc(t('install.body'))}</p>${how}
-      <button type="button" class="btn btn--ghost" id="btnInstallLater" style="width:100%">${esc(t('install.later'))}</button>`,
+      <button type="button" class="btn btn--ghost" id="btnInstallLater">${esc(t('install.later'))}</button>`,
     onMount(sheet) {
       sheet.querySelector('#btnInstallLater')?.addEventListener('click', () => { writeLater(); closeSheet(); });
       sheet.querySelector('#btnInstallNow')?.addEventListener('click', async () => {

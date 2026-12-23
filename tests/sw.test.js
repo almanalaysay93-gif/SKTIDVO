@@ -16,13 +16,43 @@ function walk(dir) {
   return out;
 }
 
-export function runSwTests() {
+/** Run the real install and activate handlers over fake caches holding v35. */
+async function update(src, failing) {
+  const stores = new Map([['sktidvo-v35', new Set(['old'])]]), on = {}, urlOf = r => r.url ?? r;
+  const fetchFile = async r => { if (urlOf(r) === failing) throw new TypeError('network'); return { ok: true, clone() { return this; } }; };
+  const cache = set => ({
+    put: async r => { set.add(urlOf(r)); },
+    addAll: async rs => { await Promise.all(rs.map(fetchFile)); rs.forEach(r => set.add(urlOf(r))); }
+  });
+  const caches = {
+    open: async n => { if (!stores.has(n)) stores.set(n, new Set()); return cache(stores.get(n)); },
+    keys: async () => [...stores.keys()], delete: async n => stores.delete(n)
+  };
+  const self = { addEventListener: (n, fn) => { on[n] = fn; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+  new Function('self', 'caches', 'fetch', 'Request', 'location', src)(self, caches, fetchFile,
+    class { constructor(url, o) { this.url = url; this.cache = o?.cache; } }, { origin: 'http://x' });
+  const run = async n => { let p; on[n]({ waitUntil: x => { p = x; } }); await p; };
+  let installed = true;
+  try { await run('install'); } catch { installed = false; }
+  if (installed) await run('activate');   // the browser activates only after a good install
+  return { installed, old: stores.get('sktidvo-v35')?.size ?? 0, now: stores.get('sktidvo-v36')?.size ?? 0 };
+}
+
+export async function runSwTests() {
   suite('sw');
   const src = read('sw.js');
   const shell = [...src.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   const has = p => shell.includes('./' + p);
+  const good = await update(src, null), broken = await update(src, './js/router.js');
 
-  test('cache name bumped to sktidvo-v35', () => eq(/const CACHE = 'sktidvo-v35'/.test(src), true));
+  test('P2: one failed file fails the install; the old cache stays', () => {
+    eq(broken.installed, false); eq(broken.old, 1); eq(broken.now, 0);
+  });
+  test('P2: a complete install holds every SHELL file, then drops the old cache', () => {
+    eq(good.installed, true); eq(good.now, shell.length); eq(good.old, 0);
+  });
+
+  test('cache name bumped to sktidvo-v36', () => eq(/const CACHE = 'sktidvo-v36'/.test(src), true));
   test('SHELL has ./, index.html, manifest', () => {
     eq(shell.includes('./'), true); eq(has('index.html'), true); eq(has('manifest.webmanifest'), true);
   });
@@ -33,6 +63,11 @@ export function runSwTests() {
   test('SHELL lists every css/*.css', () => {
     const missing = walk('css/').filter(f => f.endsWith('.css') && !has(f));
     eq(missing.join(), '');
+  });
+  test('SHELL lists every assets/fonts/*.woff2 (install ignores a miss, so it would be silent)', () => {
+    const fonts = walk('assets/fonts/').filter(f => f.endsWith('.woff2'));
+    eq(fonts.length > 0, true);
+    eq(fonts.filter(f => !has(f)).join(), '');
   });
   test('SHELL lists assets referenced by index.html and manifest', () => {
     const refs = new Set([...read('index.html').matchAll(/(assets\/[\w.-]+)/g), ...read('manifest.webmanifest').matchAll(/(assets\/[\w.-]+)/g)].map(m => m[1]));

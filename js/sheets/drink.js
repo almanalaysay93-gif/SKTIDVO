@@ -28,7 +28,7 @@ export function sheetCustomDrink() {
         addDrink(ml, 'fluid.other');
       };
       $('#dSave', sheet).addEventListener('click', save);
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     }
   });
 }

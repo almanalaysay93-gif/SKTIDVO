@@ -5,7 +5,7 @@
    Bump CACHE on every release or patients keep the old shell.
    =================================================================== */
 
-const CACHE = 'sktidvo-v35';
+const CACHE = 'sktidvo-v36';
 
 // Every module in the tree must be here (tests/sw.test.js checks it).
 const SHELL = [
@@ -17,6 +17,7 @@ const SHELL = [
   './css/layout.css',
   './css/components.css',
   './css/views.css',
+  './css/motion.css',
   './css/print.css',
   './js/auth/gis.js',
   './js/auth/session.js',
@@ -50,6 +51,7 @@ const SHELL = [
   './js/ui/charts.js',
   './js/ui/format.js',
   './js/ui/icons.js',
+  './js/ui/motion.js',
   './js/ui/sheet.js',
   './js/ui/theme.js',
   './js/ui/toast.js',
@@ -62,6 +64,10 @@ const SHELL = [
   './js/views/today.js',
   './js/views/weight.js',
   './js/views/welcome.js',
+  './assets/fonts/selawk.woff2',
+  './assets/fonts/selawkl.woff2',
+  './assets/fonts/selawksb.woff2',
+  './assets/fonts/selawksl.woff2',
   './assets/icon.svg',
   './assets/icon-maskable.svg',
   './assets/icon-512.png',
@@ -78,13 +84,12 @@ const GOOGLE_ORIGINS = ['https://accounts.google.com', 'https://script.google.co
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      // cache:'reload' bypasses the browser's own HTTP cache — c.add()
-      // alone can hand a version bump a stale file straight out of that
-      // cache, silently undoing the bump. addAll rejects the whole batch
-      // if one file 404s (assets/logo.png is optional), so cache each
-      // file independently.
-      .then(c => Promise.all(SHELL.map(url =>
-        fetch(url, { cache: 'reload' }).then(res => res.ok && c.put(url, res)).catch(() => {}))))
+      // All or nothing: addAll stores no file unless every one downloads. A
+      // failed install leaves the old worker and its cache serving, and the
+      // browser tries again later.
+      // cache:'reload' bypasses the browser's own HTTP cache, which could
+      // otherwise hand a version bump a stale file and silently undo it.
+      .then(c => c.addAll(SHELL.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -108,15 +113,15 @@ self.addEventListener('fetch', e => {
   if (FOOD_ORIGINS.includes(url.origin)) return;
   if (GOOGLE_ORIGINS.includes(url.origin)) return;
 
-  // Google Fonts are a nicety. Cache them opportunistically; never block on them.
-  const sameOrigin = url.origin === location.origin;
+  // Everything the app shell needs is on this origin.
+  if (url.origin !== location.origin) return;
 
   e.respondWith(
     caches.match(req).then(hit => {
       if (hit) return hit;
       return fetch(req)
         .then(res => {
-          if (res.ok && (sameOrigin || res.type === 'cors' || res.type === 'opaque')) {
+          if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
           }

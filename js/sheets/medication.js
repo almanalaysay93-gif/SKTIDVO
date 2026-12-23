@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { $, esc } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { closeSheet, openSheet } from '../ui/sheet.js';
-import { toast } from '../ui/toast.js';
+import { toast, toastError } from '../ui/toast.js';
 
 export function sheetMedication(medId) {
   const list = S.getMedications();
@@ -14,15 +14,15 @@ export function sheetMedication(medId) {
   openSheet({
     title: cur ? t('meds.sheetTitle') : t('meds.addBtn'),
     body: `
-      <div class="form-group">
+      <div class="field">
         <label for="mName">${esc(t('meds.name'))} <span class="req">*</span></label>
         <input class="input" id="mName" type="text" value="${esc(cur ? cur.name : '')}" placeholder="e.g. Calcium Carbonate">
       </div>
-      <div class="form-group">
+      <div class="field">
         <label for="mDose">${esc(t('meds.dose'))} <span class="req">*</span></label>
         <input class="input" id="mDose" type="text" value="${esc(cur ? cur.dose : '')}" placeholder="e.g. 500mg (1 tablet)">
       </div>
-      <div class="form-group">
+      <div class="field">
         <label for="mTiming">${esc(t('meds.timing'))}</label>
         <select class="input" id="mTiming">
           <option value="meals" ${cur?.timing === 'meals' ? 'selected' : ''}>${esc(t('meds.meals'))}</option>
@@ -33,23 +33,21 @@ export function sheetMedication(medId) {
           <option value="dialysis_days" ${cur?.timing === 'dialysis_days' ? 'selected' : ''}>${esc(t('meds.dialysisDays'))}</option>
         </select>
       </div>
-      <div class="form-group">
+      <div class="field">
         <label for="mNotes">${esc(t('meds.notes'))}</label>
         <input class="input" id="mNotes" type="text" value="${esc(cur ? cur.notes : '')}" placeholder="e.g. Take with first bite of food">
       </div>
-      <div class="form-group" style="display:flex;align-items:center;gap:var(--s-2)">
+      <label class="check" for="mHold">
         <input type="checkbox" id="mHold" ${cur?.holdOnDialysis ? 'checked' : ''}>
-        <label for="mHold" style="margin:0">${esc(t('meds.holdAlert'))}</label>
-      </div>
-      <div style="display:flex;gap:var(--s-3)">
-        ${cur ? `<button type="button" class="btn btn--danger" id="mDel" style="flex:1">${icon('trash')}<span>${esc(t('common.delete'))}</span></button>` : ''}
-        <button type="button" class="btn btn--primary" id="mSave" style="flex:2">${icon('check')}<span>${esc(t('common.save'))}</span></button>
-      </div>`,
+        <span>${esc(t('meds.holdAlert'))}</span>
+      </label>
+      <button type="button" class="btn btn--primary" id="mSave">${icon('check')}<span>${esc(t('common.save'))}</span></button>
+      ${cur ? `<button type="button" class="btn btn--danger" id="mDel">${icon('trash')}<span>${esc(t('common.delete'))}</span></button>` : ''}`,
     onMount(sheet) {
       $('#mSave', sheet).addEventListener('click', () => {
         const name = $('#mName', sheet).value.trim();
         const dose = $('#mDose', sheet).value.trim();
-        if (!name || !dose) { toast('Please enter name and dose.'); return; }
+        if (!name || !dose) { toastError('Please enter name and dose.'); return; }
         S.saveMedication({
           id: cur ? cur.id : null,
           name,

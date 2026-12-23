@@ -1,0 +1,56 @@
+/* Motion. Contract: lumia/research/FEATURE_REVIEWS.md. Notes: lumia/MOTION.md.
+   Everything that moves sits inside the one media query below, so reduced
+   motion and print get instant state changes with no travel.
+   Never put transform, perspective or filter on body, .shell or .main:
+   it would break the fixed app bar, sheets and toasts. */
+:root {
+  --m-ease: cubic-bezier(.16, .912, .325, 1);   /* Windows Phone ExponentialEase 6, out */
+  --m-page: 350ms;
+  --m-sheet: 350ms;
+  --m-fade: 200ms;      /* scrim, toast, splash */
+  --m-return: 100ms;    /* tilt release; read by js/ui/motion.js */
+  --m-busy: 2s;
+  --m-depth: 600px;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Tilt: immediate. --rx, --ry and --tz are set at the pressed point. */
+  .is-tilt {
+    transform: perspective(var(--m-depth)) translateZ(var(--tz)) rotateX(var(--rx)) rotateY(var(--ry)) !important;
+  }
+
+  /* Page: turnstile hinged on the left edge. Added by enterView() only. */
+  .view.is-entering { transform-origin: 0 40vh; animation: turnstile-in var(--m-page) var(--m-ease); }
+
+  /* The solid shadow fills the 8px gap under the sheet during the overshoot.
+     At rest it is below the screen. */
+  .sheet { animation: sheet-up var(--m-sheet) var(--m-ease); box-shadow: 0 var(--s-6) 0 var(--surface); }
+  .scrim { animation: fade-in var(--m-fade) ease-out; }
+  .toast { animation: toast-up var(--m-fade) var(--m-ease); }
+
+  .splash.is-done { opacity: 0; transition: opacity var(--m-fade) ease-out, visibility 0s var(--m-fade); }
+
+  /* Five dots, only while a search is running. The right-hand dot leads. */
+  .dots i { animation: dot-run var(--m-busy) infinite both; }
+  .dots i:nth-child(4) { animation-delay: 120ms; }
+  .dots i:nth-child(3) { animation-delay: 240ms; }
+  .dots i:nth-child(2) { animation-delay: 360ms; }
+  .dots i:nth-child(1) { animation-delay: 480ms; }
+}
+
+@keyframes turnstile-in {
+  from { transform: perspective(var(--m-depth)) rotateY(80deg); }
+  to   { transform: perspective(var(--m-depth)) rotateY(0deg); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(200px); opacity: 0; }
+  70%  { transform: translateY(-8px); opacity: 1; }
+  to   { transform: translateY(0); }
+}
+@keyframes toast-up { from { transform: translateY(16px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes dot-run {
+  0%       { transform: translateX(-12px); opacity: 0; animation-timing-function: ease-out; }
+  25%, 55% { transform: none; opacity: 1; animation-timing-function: ease-in; }
+  80%, 100% { transform: translateX(12px); opacity: 0; }
+}

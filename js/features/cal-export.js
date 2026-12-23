@@ -4,7 +4,7 @@ import * as S from '../store.js';
 import * as Cal from '../calendar.js';
 import { downloadFile } from './backup.js';
 import { t } from '../i18n.js';
-import { toast } from '../ui/toast.js';
+import { toast, toastError } from '../ui/toast.js';
 
 /* ---------- Google Calendar ----------
    An .ics file rather than the Calendar API: no OAuth, no Cloud
@@ -43,7 +43,7 @@ export function calWeighIn() {
 
 export function calSessions() {
   const sessions = S.getSessions();
-  if (!sessions.length) { toast(t('cal.noSessions')); return; }
+  if (!sessions.length) { toastError(t('cal.noSessions')); return; }
   const p = S.getProfile();
   calFile('sktidvo-dialysis-log.ics', Cal.sessionsIcs({
     sessions,

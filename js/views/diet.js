@@ -15,9 +15,9 @@ import * as F from '../food.js';
 import * as L from '../limits.js';
 import { t } from '../i18n.js';
 import { $, $$, esc, fmtDate, fmtTime } from '../ui/format.js';
-import { icon } from '../ui/icons.js';
+import { icon, statusChip } from '../ui/icons.js';
 import { closeSheet, openSheet, readNumber } from '../ui/sheet.js';
-import { toast } from '../ui/toast.js';
+import { toast, toastError } from '../ui/toast.js';
 
 const NUTS = [
   { key: 'na',      label: 'diet.na',      unit: 'mg', d: 0 },
@@ -45,7 +45,7 @@ export function initDiet(helpers) {
   H = helpers;
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
-  return { viewDiet, todayCard, settingsSection };
+  return { viewDiet, todayTile, settingsSection };
 }
 
 /* ===================================================================
@@ -77,7 +77,7 @@ function bar(r) {
   <div class="dnut">
     <div class="dnut__head">
       <span class="dnut__name">${esc(t(r.label))}</span>
-      <span class="dnut__val tnum">${esc(valText)}</span>
+      <span class="dnut__val tnum">${r.limit != null && tone === 'warn' ? H.icon('alert') : ''}${esc(valText)}</span>
     </div>
     ${r.limit != null ? `
     <div class="dbar dbar--${tone}" role="meter" aria-valuemin="0" aria-valuemax="${r.limit}"
@@ -112,7 +112,7 @@ function viewDiet() {
 
     <button type="button" class="btn btn--primary" data-diet="add">${icon('plus')}<span>${esc(t('diet.add'))}</span></button>
 
-    <div class="card" style="margin-top:var(--s-4)">
+    <div class="card">
       ${entries.length ? entries.map(e => `
         <div class="row">
           <span class="row__icon">${icon('bowl')}</span>
@@ -122,7 +122,7 @@ function viewDiet() {
           </span>
           <button type="button" class="row__btn" data-diet="del-food" data-id="${esc(e.id)}"
                   aria-label="${esc(t('common.delete'))}: ${esc(e.name)}">${icon('trash')}</button>
-        </div>`).join('') : `<p class="empty" style="padding:var(--s-4)">${esc(t('diet.empty'))}</p>`}
+        </div>`).join('') : `<div class="empty">${icon('bowl')}<p>${esc(t('diet.empty'))}</p></div>`}
     </div>
 
     ${customFoodsSection()}
@@ -150,7 +150,7 @@ function customFoodsSection() {
                 aria-label="${esc(t('diet.edit'))}: ${esc(f.name)}">${icon('edit')}</button>
         <button type="button" class="row__btn" data-diet="del-custom" data-id="${esc(f.id)}"
                 aria-label="${esc(t('common.delete'))}: ${esc(f.name)}">${icon('trash')}</button>
-      </div>`).join('') : `<p class="hint" style="margin-top:0">${esc(t('diet.customEmpty'))}</p>`}
+      </div>`).join('') : `<p class="hint">${esc(t('diet.customEmpty'))}</p>`}
     <div class="btn-pair">
       <button type="button" class="btn btn--ghost" data-diet="new-custom">${icon('plus')}<span>${esc(t('diet.customAdd'))}</span></button>
       <button type="button" class="btn btn--ghost" data-diet="csv">${icon('upload')}<span>${esc(t('diet.csvImport'))}</span></button>
@@ -172,19 +172,19 @@ function labsSection() {
   return `
   <h2 class="section-title">${esc(t('diet.labs'))}</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">${esc(t('diet.labsHint'))}</p>
+    <p class="hint">${esc(t('diet.labsHint'))}</p>
     ${labs.length ? labs.map(l => `
       <div class="lab">
         <div class="lab__head">
           <strong class="tnum">${esc(l.date)}</strong>
-          <span class="chip chip--${l.status}">${esc(t('lab.' + l.status))}</span>
+          ${statusChip(esc(l.status), esc(t('lab.' + l.status)))}
           <button type="button" class="row__btn" data-diet="del-lab" data-id="${esc(l.id)}"
                   aria-label="${esc(t('common.delete'))}: ${esc(l.date)}">${icon('trash')}</button>
         </div>
         <p class="lab__vals">${L.LAB_KEYS.filter(k => l.values[k] != null)
           .map(k => `${esc(t('lab.' + k))} <b class="tnum">${esc(l.values[k])}</b>${l.units?.[k] ? ' ' + esc(l.units[k]) : ''}`).join(' · ')}</p>
-        ${l.status !== 'pending' && l.approvedBy ? `<p class="hint" style="margin:0">${esc(l.approvedBy)} · ${esc(H.fmtDate(l.approvedAt))}</p>` : ''}
-        ${l.status === 'pending' ? `<p class="hint" style="margin:0">${icon('info')} ${esc(t('clinic.needLogin'))}</p>` : ''}
+        ${l.status !== 'pending' && l.approvedBy ? `<p class="hint">${esc(l.approvedBy)} · ${esc(H.fmtDate(l.approvedAt))}</p>` : ''}
+        ${l.status === 'pending' ? `<p class="hint">${icon('info')} ${esc(t('clinic.needLogin'))}</p>` : ''}
       </div>`).join('') : `<p class="hint">${esc(t('diet.labsEmpty'))}</p>`}
     <div class="btn-pair">
       <button type="button" class="btn btn--ghost" data-diet="lab-import">${icon('upload')}<span>${esc(t('diet.labsImport'))}</span></button>
@@ -194,25 +194,19 @@ function labsSection() {
   </div>`;
 }
 
-/* ---------- Today dashboard card ---------- */
+/* ---------- Today tile (props for reminderCard) ---------- */
 
-function todayCard() {
-  const { t, esc, icon } = H;
+function todayTile() {
+  const { t, esc } = H;
   const { entries, rows, limits } = dayStatus();
   const over = rows.filter(r => r.over).length;
-  const tone = over ? 'danger' : '';
-  const big = fill(t('diet.cardItems'), { n: entries.length });
-  const sub = !limits ? t('diet.noLimits') : over ? fill(t('diet.cardOver'), { n: over }) : t('diet.cardOk');
-  return `
-  <button type="button" class="reminder" data-go="diet">
-    <span class="reminder__icon${tone ? ' reminder__icon--' + tone : ''}">${icon(over ? 'alert' : 'bowl')}</span>
-    <span class="reminder__body">
-      <span class="reminder__title">${esc(t('diet.cardTitle'))}</span>
-      <span class="reminder__big">${esc(big)}</span>
-      <span class="reminder__sub">${esc(sub)}</span>
-    </span>
-    ${icon('chevron-right', 'reminder__chev')}
-  </button>`;
+  return {
+    go: 'diet', iconName: over ? 'alert' : 'bowl', tone: over ? 'danger' : undefined,
+    kind: limits ? '' : 'tile--note', name: t('nav.diet'), full: t('diet.cardTitle'),
+    big: `${entries.length}<small> ${esc(fill(t('diet.cardItems'), { n: '' }).trim())}</small>`,
+    sub: over ? undefined : t(limits ? 'diet.cardOk' : 'diet.noLimits'),
+    notice: over ? fill(t('diet.cardOver'), { n: over }) : undefined
+  };
 }
 
 /* ===================================================================
@@ -243,7 +237,7 @@ function sheetAddFood() {
     body: `
     <div class="seg" role="tablist" aria-label="${esc(t('diet.add'))}">
       ${tabs.map(([k, l], i) => `<button type="button" role="tab" id="ftab-${k}" aria-controls="fpanel-${k}"
-          aria-selected="${i === 0}" aria-pressed="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-diet="tab" data-tab="${k}">${esc(t(l))}</button>`).join('')}
+          aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-diet="tab" data-tab="${k}">${esc(t(l))}</button>`).join('')}
     </div>
 
     <div role="tabpanel" id="fpanel-search" aria-labelledby="ftab-search" class="fpanel">
@@ -258,14 +252,14 @@ function sheetAddFood() {
     <div role="tabpanel" id="fpanel-barcode" aria-labelledby="ftab-barcode" class="fpanel" hidden>
       <div id="scanWrap" hidden>
         <video id="scanVideo" class="scan" playsinline muted aria-hidden="true"></video>
-        <button type="button" class="btn btn--ghost" data-diet="scan-stop" style="width:100%">${icon('x')}<span>${esc(t('food.stopScan'))}</span></button>
+        <button type="button" class="btn btn--ghost" data-diet="scan-stop">${icon('x')}<span>${esc(t('food.stopScan'))}</span></button>
       </div>
-      <button type="button" class="btn btn--ghost" data-diet="scan" id="btnScan" style="width:100%" hidden>${icon('activity')}<span>${esc(t('food.scan'))}</span></button>
-      <div class="field" style="margin-top:var(--s-3)">
+      <button type="button" class="btn btn--ghost" data-diet="scan" id="btnScan" hidden>${icon('activity')}<span>${esc(t('food.scan'))}</span></button>
+      <div class="field">
         <label for="barcodeIn">${esc(t('food.barcodeLabel'))}</label>
         <input class="input" id="barcodeIn" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="14">
       </div>
-      <button type="button" class="btn btn--ghost" data-diet="barcode-go" style="width:100%">${esc(t('food.lookup'))}</button>
+      <button type="button" class="btn btn--ghost" data-diet="barcode-go">${esc(t('food.lookup'))}</button>
       <p class="fstatus" id="barcodeStatus" aria-live="polite"></p>
       <div class="flist" id="barcodeResult"></div>
     </div>
@@ -275,7 +269,7 @@ function sheetAddFood() {
       <details class="fnew">
         <summary>${icon('plus')}<span>${esc(t('diet.customAdd'))}</span></summary>
         ${customFields('nf', null)}
-        <button type="button" class="btn btn--ghost" data-diet="custom-save-pick" style="width:100%">${icon('check')}<span>${esc(t('food.saveFood'))}</span></button>
+        <button type="button" class="btn btn--ghost" data-diet="custom-save-pick">${icon('check')}<span>${esc(t('food.saveFood'))}</span></button>
       </details>
     </div>
 
@@ -309,7 +303,7 @@ function onTabKey(e) {
 function selectTab(name) {
   document.querySelectorAll('#sheet [role="tab"]').forEach(b => {
     const on = b.dataset.tab === name;
-    b.setAttribute('aria-selected', on); b.setAttribute('aria-pressed', on); b.tabIndex = on ? 0 : -1;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
   });
   document.querySelectorAll('#sheet .fpanel').forEach(p => { p.hidden = p.id !== 'fpanel-' + name; });
   if (name !== 'barcode') stopCamera();
@@ -335,6 +329,7 @@ function setStatus(id, msg, busy = false, iconName = '') {
   if (!el) return;
   // FR009: the offline state carries an icon as well as text (theme rule 5).
   if (iconName && msg) el.innerHTML = `${H.icon(iconName)}<span>${H.esc(msg)}</span>`;
+  else if (busy) el.innerHTML = `<span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>${H.esc(msg)}</span>`;
   else el.textContent = msg;
   el.classList.toggle('fstatus--busy', busy);
 }
@@ -484,17 +479,18 @@ function customChoices() {
 }
 let shownCustom = [];
 
-function choose(f) {
+function choose(f, btn) {
   const { t, esc } = H;
   chosen = f;
   document.querySelectorAll('#sheet .fitem').forEach(b => b.removeAttribute('aria-current'));
+  btn?.setAttribute('aria-current', 'true');
   $id('fChosen').innerHTML = `<span class="fchosen__k">${esc(t('food.chosen'))}</span> <strong>${esc(f.name)}</strong>`;
   $id('foodGrams').focus();
 }
 
 function logChosen() {
   const { t } = H;
-  if (!chosen) { $id('fChosen').textContent = t('food.pickFirst'); return; }
+  if (!chosen) { $id('fChosen').innerHTML = `<span class="err">${H.icon('alert')}<span>${H.esc(t('food.pickFirst'))}</span></span>`; return; }
   const g = H.readNumber($id('foodGrams'), { min: 1, max: 5000 });
   if (g == null) return $id('foodGrams').focus();
   S.logFood({ name: chosen.name, grams: g, source: chosen.source, ref: chosen.ref, per100: chosen.per100 });
@@ -512,7 +508,7 @@ function customFields(prefix, food) {
     <input class="input" id="${prefix}Name" type="text" maxlength="120" value="${esc(food?.name || '')}">
     <div class="err" id="${prefix}Name-err" role="alert" aria-live="polite"></div>
   </div>
-  <p class="hint" style="margin-top:0">${esc(t('food.per100Title'))}</p>
+  <p class="hint">${esc(t('food.per100Title'))}</p>
   <div class="field-row">
     ${PER100.map(n => `
     <div class="field">
@@ -596,7 +592,7 @@ function saveManualLab() {
     H.closeSheet();
     H.toast(t('diet.labImported'));
   } catch {
-    $id('labErr').textContent = t('diet.labNeedOne');
+    $id('labErr').innerHTML = `${H.icon('alert')}<span>${H.esc(t('diet.labNeedOne'))}</span>`;
   }
 }
 
@@ -609,10 +605,10 @@ function importLabFile(file) {
       S.addLab(lab);
       H.toast(t('diet.labImported'));
     } catch {
-      H.toast(t('diet.labBad'));
+      H.toastError(t('diet.labBad'));
     }
   };
-  r.onerror = () => H.toast(t('diet.labBad'));
+  r.onerror = () => H.toastError(t('diet.labBad'));
   r.readAsText(file);
 }
 
@@ -622,10 +618,10 @@ function importCsvFile(file) {
   r.onload = () => {
     let res;
     try { res = L.parseFoodsCsv(r.result); }
-    catch { H.toast(t('diet.csvBadHeader')); return; }
+    catch { H.toastError(t('diet.csvBadHeader')); return; }
     if (res.foods.length) S.addCustomFoods(res.foods);
     const summary = fill(t('diet.csvResult'), { ok: res.foods.length, bad: res.errors.length });
-    H.toast(summary);
+    (res.errors.length ? H.toastError : H.toast)(summary);
     // Re-render happened on save; write the per-line report into the fresh DOM.
     const box = $id('csvReport');
     if (box) box.innerHTML = `<p class="hint">${esc(summary)}</p>` + (res.errors.length
@@ -645,7 +641,7 @@ function sheetRules() {
   H.openSheet({
     title: t('rules.title'),
     body: `
-    <p class="hint" style="margin-top:0">${esc(t('rules.hint'))}</p>
+    <p class="hint">${esc(t('rules.hint'))}</p>
     ${L.MINERALS.map(k => {
       const r = rules[k] || {};
       return `
@@ -710,7 +706,7 @@ function computeLimits() {
   const { t } = H;
   const d = S.getDietLimits();
   const res = L.computeSuggestedLimits(S.getLabs(), d.rules, S.getProfile());
-  if (!L.hasAnyLimit(res)) { H.toast(t('rules.nothing')); return; }
+  if (!L.hasAnyLimit(res)) { H.toastError(t('rules.nothing')); return; }
   S.setPendingLimits(res);
   lastNotes = res.notes;
   H.toast(t('clinic.pending'));
@@ -735,17 +731,17 @@ function settingsSection() {
         <input class="input" id="pFdcKey" type="text" autocomplete="off" spellcheck="false" value="${esc(p.fdcApiKey || 'DEMO_KEY')}">
         <p class="hint">${esc(t('fdc.hint'))}</p>
       </div>
-      <p class="hint" style="margin:0">${esc(t('off.credit'))}</p>
+      <p class="hint">${esc(t('off.credit'))}</p>
     </div>
 
     <h2 class="section-title">${esc(t('clinic.title'))}</h2>
     <div class="card">
-      <p class="hint" style="margin:0">${icon('shield')} ${esc(t('clinic.loginHint'))}</p>
+      <p class="hint">${icon('shield')} ${esc(t('clinic.loginHint'))}</p>
     </div>
 
     <h2 class="section-title">${esc(t('rules.title'))}</h2>
     <div class="card">
-      <p class="hint" style="margin-top:0">${esc(t('rules.hint'))}</p>
+      <p class="hint">${esc(t('rules.hint'))}</p>
       <h3 class="sub-title">${esc(t('rules.current'))}</h3>
       ${d.current ? limitTable(d.current) + `<p class="hint">${esc(fill(t('diet.approvedBy'), { name: d.current.approvedBy || '—', date: d.current.approvedAt ? H.fmtDate(d.current.approvedAt) : '—' }))}</p>`
                   : `<p class="hint">${esc(t('rules.none2'))}</p>`}
@@ -775,8 +771,8 @@ function onClick(e) {
   switch (el.dataset.diet) {
     case 'add': return sheetAddFood();
     case 'tab': return selectTab(el.dataset.tab);
-    case 'pick': el.setAttribute('aria-current', 'true'); return choose(shown[Number(el.dataset.i)]);
-    case 'pick-custom': return choose(shownCustom[Number(el.dataset.i)]);
+    case 'pick': return choose(shown[Number(el.dataset.i)], el);
+    case 'pick-custom': return choose(shownCustom[Number(el.dataset.i)], el);
     case 'log': return logChosen();
     case 'scan': return startCamera();
     case 'scan-stop': return stopCamera();
@@ -827,4 +823,4 @@ function onChange(e) {
 }
 
 /* Shared instance (was app.js:1659). */
-export const Diet = initDiet({ $, $$, esc, icon, t, toast, openSheet, closeSheet, readNumber, fmtDate, fmtTime });
+export const Diet = initDiet({ $, $$, esc, icon, t, toast, toastError, openSheet, closeSheet, readNumber, fmtDate, fmtTime });

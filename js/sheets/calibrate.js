@@ -5,22 +5,20 @@ import { t } from '../i18n.js';
 import { $, esc, fmtDate, nf } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { closeSheet, openSheet, readNumber } from '../ui/sheet.js';
-import { toast } from '../ui/toast.js';
+import { toast, toastError } from '../ui/toast.js';
 
 export function sheetCalibrate() {
   const last = S.lastSession();
-  if (!last) { toast(t('scale.needSession')); return; }
+  if (!last) { toastError(t('scale.needSession')); return; }
 
   openSheet({
     title: t('scale.calibrate'),
     body: `
       <p class="banner">${icon('info')}<span>${esc(t('scale.why'))}</span></p>
       <div class="field">
-        <label>${esc(t('scale.step1'))}</label>
-        <p class="status__num tnum" style="font-size:var(--t-xl);text-align:center;margin:0">
-          ${nf(last.postKg, 1)}<span class="status__unit"> ${esc(t('common.kg'))}</span>
-        </p>
-        <p class="hint" style="text-align:center">${esc(fmtDate(last.ts))}</p>
+        <p class="field__label">${esc(t('scale.step1'))}</p>
+        <p class="stat__val">${nf(last.postKg, 1)}<small> ${esc(t('common.kg'))}</small></p>
+        <p class="hint">${esc(fmtDate(last.ts))}</p>
       </div>
       <div class="field">
         <label for="cHome">${esc(t('scale.step2'))} <span class="req">*</span></label>
@@ -41,7 +39,7 @@ export function sheetCalibrate() {
         toast(t('settings.saved'));
       };
       $('#cSave', sheet).addEventListener('click', save);
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     }
   });
 }

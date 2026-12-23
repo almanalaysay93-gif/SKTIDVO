@@ -7,7 +7,8 @@ import { setInstallPrompt, syncInstallUi, syncPersistUi } from './features/insta
 import { maybeShowInstallPopup } from './features/installPopup.js';
 import { setLang, t } from './i18n.js';
 import { render, setView, view, VIEWS } from './router.js';
-import { $ } from './ui/format.js';
+import { $, wireKeys } from './ui/format.js';
+import { wireMotion } from './ui/motion.js';
 import { applyTheme } from './ui/theme.js';
 import { toast } from './ui/toast.js';
 import { engine, getRole, setSwitchConfirm, startSync } from './sync/client.js';
@@ -17,7 +18,7 @@ import { welcomeDue, welcomeSkip } from './views/welcome.js';
 export function wireNetwork() {
   const show = () => {
     const b = $('#offline');
-    if (!b) return;   // banner lives in #main and is replaced by render() (pre-existing; see T026 notes)
+    if (!b) return;
     b.hidden = navigator.onLine;
     b.querySelector('span').textContent = t('common.offline');
   };
@@ -64,6 +65,8 @@ export function boot() {
   hideSplash();
 
   document.addEventListener('click', onClick);
+  wireMotion();
+  wireKeys();
 
   // The file input is re-created on every render, so listen at document level.
   document.addEventListener('change', e => {

@@ -11,7 +11,7 @@ export function hdBpCard() {
   return `
   <h2 class="section-title">${esc(t('hdbp.title'))}</h2>
   <div class="card">
-    <p class="hint" style="margin-top:0">${esc(t('hdbp.hint'))}</p>
+    <p class="hint">${esc(t('hdbp.hint'))}</p>
     ${list.length ? `<ul>${list.map(r => {
       const low = S.isLowSys(r.sys);
       return `
@@ -20,7 +20,7 @@ export function hdBpCard() {
         <span class="row__body">
           <span class="row__title">
             ${r.sys}/${r.dia}${r.pulse != null ? ` · ${r.pulse} bpm` : ''}
-            ${low ? `<span class="med-tag med-tag--hold">${esc(t('hdbp.low'))}</span>` : ''}
+            ${low ? `<span class="med-tag med-tag--hold">${icon('alert')}${esc(t('hdbp.low'))}</span>` : ''}
           </span>
           <span class="row__sub">${esc(fmtTime(r.ts))}${r.note ? ` · ${esc(r.note)}` : ''}</span>
         </span>
@@ -29,7 +29,7 @@ export function hdBpCard() {
       </li>`;
     }).join('')}</ul>`
       : `<div class="empty">${icon('heart-pulse')}<p>${esc(t('hdbp.empty'))}</p></div>`}
-    <button type="button" class="btn btn--ghost" id="btnLogHdBp" style="width:100%;margin-top:var(--s-3)">
+    <button type="button" class="btn btn--ghost" id="btnLogHdBp">
       ${icon('plus')}<span>${esc(t('hdbp.addBtn'))}</span>
     </button>
   </div>`;
@@ -40,37 +40,39 @@ export function viewSession() {
   const next = S.nextSessionDate();
   const p = S.getProfile();
   const checklist = S.getTodayChecklist();
+  // One primary per screen: with no session yet, the empty status card has it.
+  const btnTone = list.length ? 'primary' : 'ghost';
 
   return `
   <div class="view">
     ${!list.length ? emptyStatus('today.noBaseline', 'today.noBaselineMsg', 'session') : ''}
     <div class="card">
       <div class="card__head">${icon('calendar')}<h2>${esc(t('session.nextDue'))}</h2></div>
-      <p class="status__num tnum" style="font-size:var(--t-xl);text-align:center">
+      <p class="next-hd">
         ${next ? esc(new Intl.DateTimeFormat(localeTag(),
             { weekday: 'long', day: 'numeric', month: 'long' }).format(next))
           : '—'}
       </p>
-      <p class="stat__key" style="text-align:center">
+      <p>
         ${esc(p.schedule)} · Chair Time: ${esc(p.sessionTime)} ${p.stationNo ? `· Station ${esc(p.stationNo)}` : ''}
       </p>
     </div>
 
+    <button type="button" class="btn btn--${btnTone}" id="btnSession">
+      ${icon('plus')}<span>${esc(t('session.addBtn'))}</span>
+    </button>
+
     <h2 class="section-title">${esc(t('checklist.title'))}</h2>
     <div class="card">
       ${checklist.map(item => `
-        <div class="chk-item ${item.done ? 'chk-item--done' : ''}" data-toggle-chk="${esc(item.id)}">
-          <div class="chk-box">${item.done ? icon('check') : ''}</div>
+        <button type="button" class="chk-item" data-toggle-chk="${esc(item.id)}" aria-pressed="${!!item.done}">
+          <span class="chk-box">${item.done ? icon('check') : ''}</span>
           <span>${esc(item.text)}</span>
-        </div>
+        </button>
       `).join('')}
     </div>
 
     ${hdBpCard()}
-
-    <button type="button" class="btn btn--primary" id="btnSession">
-      ${icon('plus')}<span>${esc(t('session.addBtn'))}</span>
-    </button>
 
     <h2 class="section-title">${esc(t('session.title'))}</h2>
     <div class="card">

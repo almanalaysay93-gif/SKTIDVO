@@ -1,6 +1,6 @@
 # constitution.md — SKTIDVO
 
-Rev 3.4 · 2026-11-08 · Mode: Buildme Markdown adapter; native Spec Kit not run
+Rev 3.5 · 2026-12-23 · Mode: Buildme Markdown adapter; native Spec Kit not run
 Authority: constitution > spec.md > plan.md > tasks.md; project_context.md = facts. Theme rules: `speckit-theme-design/constitution.md`, incorporated by reference (C010).
 
 | ID | Principle | Enforcement check |
@@ -35,6 +35,9 @@ Dated version bump; explicit user authorization; reconcile spec/plan/tasks; Agen
 | C017 | **Least access.** Patients never get sheet access; sheet never "anyone with link"; app never calls the Sheets API; no secrets in client or repo. | T053b user sharing check (A031); T068 secret grep. |
 | C018 | **Privacy law (RA 10173, PH Data Privacy Act).** Consent before first sync, privacy notice, retention statement, "delete my cloud data" flow; clinic approves wording. | T061, T064 (user/clinic sign-off). |
 
+## Amendment A3 (2026-12-23, user-authorized)
+C010: theme rules 3 and 5 and the clay surface recipe are superseded by the Lumia tile UI. See Amendment 1 in `speckit-theme-design/constitution.md`, `lumia/DESIGN.md` and `lumia/TASTE_REVIEW.md`. Theme rules 1, 2, 4, 6 and 7 still bind.
+
 ## Amendment A2 (2026-11-08, user-authorized)
 C016 exception: rows typed directly into the Restricted sheet by an owner are trusted, and labs/limits edited there count as approved (`approvedBy="sheet edit"`), even though the script cannot verify the editor. Accepted risk: the developer co-owner can effectively approve via the sheet. In-app approval stays server-verified share@spmcdvo.net only.
 
@@ -47,3 +50,4 @@ Reason: new scope F-SYNC-01. Changed C003 (cloud by consent), C005 (additive mig
 - Rev 3 (2026-11-08): Amendment A1 (user-authorized 2026-11-08): C003, C005, C007 amended; C015–C018 added for F-SYNC-01. Web-first phasing: C011 deferred to Phase 2.
 - Rev 3.1 (2026-11-08): PR023 C001 exception for Amendment A1; PR029 C007 check updated; T063 → T053b.
 - Rev 3.4 (2026-11-08): Amendment A2: C016 exception for trusted direct sheet edits (OQ-12), risk recorded.
+- Rev 3.5 (2026-12-23): Amendment A3: C010 theme rules 3 and 5 and the clay recipe superseded by the Lumia tile UI.

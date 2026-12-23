@@ -1,30 +1,40 @@
-/* ---------- Print: the nurse handout ---------- */
+/* ---------- Print: the nurse handout, black on white ---------- */
 @page { size: auto; margin: 12mm; }
 
 @media print {
-  .app-header, .nav, .toast-wrap, .btn, .drinks { display: none !important; }
-  body { background: #fff; }
-  .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
+  :root, body {
+    color-scheme: light;
+    --bg: #FFFFFF; --surface: #FFFFFF; --on-light: #000000;
+    --fg: #000000; --fg-muted: #000000; --border: #000000;
+    --ok: #000000; --warn: #000000; --danger: #000000; --danger-fill: #FFFFFF;
+    --shell-max: 100%; --page-max: 100%; --margin: 0px;
+  }
+  .app-header, .nav, .toast-wrap, .btn, .btn-pair, .drinks, .sheet, .scrim, .skip-link, .splash { display: none !important; }
 
-  /* Undo screen-only width bands from layout.css so the page uses full sheet width. */
-  :root { --shell-max: 100%; }
-  .shell { max-width: none; box-shadow: none; }
-  .view, .view--today { display: block !important; max-width: none !important; }
+  .view--today { display: block; }
   .main { padding: 0; margin: 0; }
+  .card { border: 1px solid #999; padding: var(--s-3); }
+  .status, .status--warn, .status--danger, .tile { border: 1px solid var(--fg); background: var(--bg); color: var(--fg); }
+  .status__badge, .row__icon, .cal__cell { background: var(--bg) !important; color: var(--fg) !important; }
+  /* Black fills may not print: selected = black text, heavy outline, underline.
+     Ticks are icons, so they print. */
+  .seg :is([aria-pressed="true"], [aria-selected="true"]) { border-width: var(--stroke-lg); background: var(--bg); color: var(--fg); text-decoration: underline; }
+  [aria-pressed="true"] > .chk-box { background: var(--bg); color: var(--fg); }
+  .meter__fill, .dbar > span, .cal__dot, .chart-legend i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Box = dialysis day, underline = today. */
+  .cal__cell--sched { outline: 1px solid var(--fg); border-color: var(--bg) !important; }
+  .cal__cell--today { text-decoration: underline; }
+  .cal .chart-legend i:not(.key--logged) { border: 1px solid var(--fg); background: none; }
+  .meter__fill, .dbar > span { background: var(--fg); }
+  .chart-legend i { background: var(--fg); }
+  .chart-legend .key--line { background: none; }
+  .bar, .bar--danger { fill: var(--fg); }
+  .spark__line { stroke: var(--fg); }
 
-  /* Printed summary (js/features/print.js #printOnly markup). */
-  #printOnly, #printOnly .card { display: block; max-width: none; width: 100%; }
-  #printOnly .card, .card, table, tr, .row, .card > ul > li { break-inside: avoid; }
+  .card, .row, .tile, .status, table, tr { break-inside: avoid; }
   h1, h2, h3, h4, .section-title { break-after: avoid; break-inside: avoid; }
   .hint, .row__body, .row__val, .card p, li { overflow-wrap: anywhere; }
-
   img, svg { max-width: 100%; }
-  table { width: 100%; table-layout: auto; border-collapse: collapse; }
-
-  /* Black on white regardless of theme. */
-  body, .shell, .view, .card, .main { color: #000; background: #fff; }
-  .hint, .row__sub, .section-title { color: #000; }
-
-  /* No motion in print. */
+  table { width: 100%; border-collapse: collapse; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

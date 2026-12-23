@@ -1,172 +1,95 @@
 /* ---------- Shell ---------- */
-.shell {
-  max-width: var(--shell-max);
-  margin: 0 auto;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-/* Responsive bands (plan §5): phone < 768 single column; tablet 768–1023
-   and desktop ≥ 1024 widen the shell. The bottom nav stays on every size
-   (C009) and follows --shell-max, so it widens with the content. */
-@media (min-width: 768px) {
-  :root { --shell-max: 960px; }
-  .shell { box-shadow: var(--shadow-lg); }
-  .view--today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
-  .today-col { min-width: 0; }
-  .view:not(.view--today) { max-width: 720px; margin-inline: auto; }
-  body > .sheet { max-width: 560px; }
-}
-@media (min-width: 1024px) {
-  :root { --shell-max: 1120px; }
-  .view--today { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-5); }
-  .view:not(.view--today) { max-width: 800px; }
-}
+.shell { max-width: var(--shell-max); margin-inline: auto; min-height: 100dvh; }
 
-/* ---------- App header ----------
-   Sky clay band: soft gradient + two blurred "clay" blobs drifting slowly
-   (transform only, 22s/30s, compositor-friendly), white seal badge, title,
-   clay gear. Building photo dropped: its dark scrim fought the light theme.
-   Everything animated here is switched off under prefers-reduced-motion. */
+/* ---------- App header ---------- */
 .app-header {
   position: sticky; top: 0; z-index: var(--z-nav);
-  min-height: calc(96px + env(safe-area-inset-top));
-  overflow: hidden; isolation: isolate;
-  background: linear-gradient(160deg, #F7FBFF 0%, #DCEBF8 55%, #CFE4F5 100%);
-  border-bottom: 1px solid #4F687E;   /* 4.45:1 on #CFE4F5 */
-  border-radius: 0 0 28px 28px;
-  box-shadow: inset 0 -2px 0 rgba(255,255,255,.7), 0 8px 20px -12px rgba(16,58,98,.35);
+  background: var(--bg);
+  padding: env(safe-area-inset-top) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
-.app-header::before, .app-header::after {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  border-radius: 50%; will-change: transform;
-}
-.app-header::before {
-  width: 220px; height: 220px; top: -120px; left: -60px;
-  background: radial-gradient(circle at 40% 40%, rgba(120,180,235,.55), rgba(120,180,235,0) 70%);
-  animation: blobDriftA 22s ease-in-out infinite alternate;
-}
-.app-header::after {
-  width: 180px; height: 180px; bottom: -110px; right: 40px;
-  background: radial-gradient(circle at 50% 50%, rgba(194,24,91,.16), rgba(194,24,91,0) 70%);
-  animation: blobDriftB 30s ease-in-out infinite alternate;
-}
-@keyframes blobDriftA { to { transform: translate(140px, 40px) scale(1.15); } }
-@keyframes blobDriftB { to { transform: translate(-160px, -30px) scale(.9); } }
-.app-header__row {
-  position: relative; z-index: 1;
-  min-height: calc(96px + env(safe-area-inset-top));
-  display: flex; align-items: center; gap: var(--s-3);
-  padding: max(env(safe-area-inset-top), var(--s-2)) var(--s-4) 0;
-  animation: headerIn 600ms var(--ease-out) both;
-}
-@keyframes headerIn { from { opacity: 0; transform: translateY(-6px); } }
-.app-header__badge {
-  position: relative; flex: 0 0 52px;
-  width: 52px; height: 52px;
-  border-radius: 50%; background: #FFFFFF;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow); overflow: hidden;
-}
-.app-header__badge img {
-  position: absolute; inset: 4px;
-  width: calc(100% - 8px); height: calc(100% - 8px);
-  object-fit: contain;
-}
-.app-header__title {
-  flex: 1 1 auto; min-width: 0; margin: 0;
-  font-size: var(--t-lg); font-weight: 800; line-height: 1.15;
-  color: var(--fg);   /* 12.4:1 on darkest header stop #CFE4F5 */
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.app-header__sub {
-  display: block; margin-top: 2px;
-  font-size: var(--t-xs); font-weight: 600; letter-spacing: .01em;
-  color: var(--fg-muted);   /* 6.2:1 on #CFE4F5 */
-  white-space: normal; overflow-wrap: anywhere;   /* FR007: wrap, never ellipsis */
-}
-.app-header__gear {
-  flex: 0 0 var(--tap); width: var(--tap); height: var(--tap);
-  display: grid; place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--brand);
-  box-shadow: var(--shadow);
-  transition: background var(--dur) var(--ease-out), transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
-  touch-action: manipulation;
-}
-.app-header__gear:hover { background: var(--brand-tint); }
-.app-header__gear:active { transform: scale(.94); box-shadow: var(--shadow-press); }
-.app-header__gear svg { width: 26px; height: 26px; }
-
-/* F-SYNC-01 sync status (FR028): icon + text, tone-coloured; error/sign-in = the
-   only magenta element in the header (Von Restorff). */
+.app-header__row { min-height: var(--bar-h); display: flex; align-items: center; gap: var(--s-2); }
+.app-header__badge { flex: 0 0 var(--ico-box); height: var(--ico-box); background: var(--fg); }
+.app-header__badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.app-header__title { flex: 1 1 auto; overflow-wrap: anywhere; font-size: var(--t-sm); font-weight: var(--w-bold); }
 .app-header__sync {
-  flex: 0 1 auto; min-height: var(--tap); max-width: 9.5rem;
-  display: inline-flex; align-items: center; gap: var(--s-1);
-  padding: 0 var(--s-3); border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--fg-muted);
-  font: inherit; font-size: var(--t-xs); font-weight: 700; line-height: 1.15; text-align: left;
-  box-shadow: var(--shadow); touch-action: manipulation;
+  /* Shrinks first: the title breaks only when this label cannot give more room. */
+  flex: 0 99999 auto; max-width: 9.5rem; min-height: var(--tap);
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  padding: 0 var(--s-2); border: var(--stroke) solid transparent;
+  background: transparent; color: var(--fg);
+  font-size: var(--t-xs); line-height: 1.2; text-align: left;
 }
-.app-header__sync svg { flex: 0 0 18px; width: 18px; height: 18px; }
-.app-header__sync span { overflow-wrap: anywhere; }
-.app-header__sync[data-tone="ok"] { color: var(--ok); background: var(--ok-tint); }
-.app-header__sync[data-tone="warn"] { color: var(--warn); background: var(--warn-tint); border-color: var(--warn); }
+.app-header__sync span { min-width: 0; overflow-wrap: break-word; }
+.app-header__sync[data-tone="off"] { color: var(--fg-muted); }
+.app-header__sync[data-tone="warn"] { border-color: var(--warn); }
+.app-header__sync[data-tone="warn"] svg { color: var(--warn); }
 .app-header__sync:empty { display: none; }
-.sync-line[data-tone="warn"] { color: var(--warn); background: var(--warn-tint); }
-.gis-slot { margin-top: var(--s-3); min-height: 0; }
-.privacy .sub-title { margin-top: var(--s-4); }
+.app-header__gear { margin-right: calc((var(--tap) - var(--ico)) / -2); }
+.app-header__sync:is(:active, .is-press),
+.app-header__gear:is(:active, .is-press),
+.app-header__gear[aria-current="page"] { background: var(--fg); color: var(--on-light); }
+.app-header__sync:is(:active, .is-press) svg { color: inherit; }
 
-/* ---------- Main ---------- */
-.main {
-  flex: 1; margin-top: var(--s-4);
-  /* Content clears the gear rather than tucking under it: the first card
-     is often the status card, and a button clipping its border reads as
-     a rendering fault. */
-  padding: var(--s-1) var(--s-4) calc(var(--tap) + var(--s-8) + env(safe-area-inset-bottom));
-}
-.view { animation: viewIn var(--dur) var(--ease-out); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } }
+/* Landscape phones: a sticky header would leave no room for content. */
+@media (max-height: 480px) { .app-header { position: static; } }
 
-.section-title {
-  font-size: var(--t-sm); font-weight: 700; text-transform: uppercase;
-  letter-spacing: .06em; color: var(--fg-muted);
-  margin: var(--s-5) 0 var(--s-3);
-}
-.section-title:first-child { margin-top: 0; }
-
-/* Logo, name and building photo already live in .app-header — this is
-   just the one-line attribution, not a second brand block. */
-.settings-intro {
-  margin: 0 0 var(--s-2);
-  font-size: var(--t-sm); color: var(--fg-muted); text-align: center;
+/* Enlarged text on a phone: the status label moves to its own line. */
+@media (max-width: 17.5em) {
+  .app-header { position: static; }
+  .app-header__row { flex-wrap: wrap; }
+  .app-header__sync { order: 1; max-width: 100%; }
 }
 
-/* ---------- Bottom nav ---------- */
+/* ---------- Main and page title ---------- */
+.main, #offline { margin-inline: max(var(--margin), env(safe-area-inset-left)) max(var(--margin), env(safe-area-inset-right)); }
+.main { padding-bottom: calc(var(--bar-h) + var(--s-7) + env(safe-area-inset-bottom)); }
+.page-sub { font-size: var(--t-xs); color: var(--fg-muted); }
+.page-title {
+  font-size: var(--t-title); font-weight: var(--w-light); line-height: 1.1;
+  margin-bottom: var(--s-4); text-transform: lowercase; overflow-wrap: break-word;
+}
+.page-title--quiet { font-size: var(--t-2xl); }
+.view:not(.view--today) { max-width: var(--page-max); }
+
+.section-title { font-size: var(--t-lg); margin: var(--s-6) 0 var(--s-3); }
+.sub-title { font-size: var(--t-md); margin: var(--s-5) 0 var(--s-2); }
+
+/* ---------- Today columns ---------- */
+.today-col { min-width: 0; }
+.today-col--side { margin-top: var(--s-6); }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .today-col--side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); }
+}
+@media (min-width: 1200px) {
+  .view--today { display: grid; grid-template-columns: 708px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+  .today-col--side { margin-top: 0; }
+}
+
+/* ---------- App bar ---------- */
 .nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 100%; max-width: var(--shell-max);
-  z-index: var(--z-nav);
-  display: grid; grid-template-columns: repeat(6, 1fr);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  border-radius: 24px 24px 0 0;
-  box-shadow: inset 0 2px 0 rgba(255,255,255,.9), 0 -8px 24px -12px rgba(16,58,98,.3);
+  position: fixed; inset: auto 0 0; z-index: var(--z-nav);
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), (100% - var(--shell-max)) / 2);
   padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
 }
 .nav__item {
-  min-height: var(--tap);
+  min-height: var(--bar-h);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; padding: var(--s-2) var(--s-1);
-  border: 0; background: transparent; color: var(--fg-muted);
-  font-size: var(--t-xs); font-weight: 600;
-  border-top: 3px solid transparent;
-  transition: color var(--dur) var(--ease-out);
-  touch-action: manipulation;
+  padding: 0; border: 0; border-top: var(--s-1) solid transparent;
+  background: transparent; color: var(--fg-muted);
+  font-size: var(--t-tab); line-height: 1.2;
 }
-.nav__item svg { width: 24px; height: 24px; }
-.nav__item[aria-current="page"] { color: var(--brand); border-top-color: var(--brand); background: var(--brand-tint); font-weight: 800; }
-.nav__item:active { background: var(--surface-2); box-shadow: var(--shadow-press); }
+.nav__item[aria-current="page"] { background: var(--accent); border-top-color: var(--fg); color: var(--fg); font-weight: var(--w-bold); }
+/* Today has no section colour; the default one would match Fluid. */
+.nav__item[data-go="today"][aria-current="page"]:not(:active, .is-press) { background: var(--bg); }
+.nav__item:is(:active, .is-press) { background: var(--fg); border-top-color: var(--fg); color: var(--on-light); }
+.nav__item:focus-visible { outline-offset: calc(var(--stroke) * -1); }
+.nav__item:is(:active, .is-press):focus-visible { outline-color: var(--on-light); }
+/* Below 375px "Timbang" at full size is wider than its tab. */
+@media (max-width: 374px) {
+  .nav__item, .nav__item[aria-current="page"] { font-size: var(--t-tab-narrow); font-weight: 400; }
+}
+
+/* Sign-in gate: hide app chrome while the welcome view is up. */
+body.is-gate :is(.nav, #btnSettings, #syncBadge) { display: none; }
