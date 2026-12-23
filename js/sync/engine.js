@@ -12,9 +12,10 @@ import { markAcked, merge, resync } from './merge.js';
 import { ack, nextRetryAt, takeBatch } from './queue.js';
 
 const MAX_PUSH_ROUNDS = 50;
-/* Hold the clinical limits. The server keeps the newest whole record, so these
-   are sent only after a pull has merged the server's copy into ours. */
-const PULL_FIRST = ['profile', 'limits'];
+/* One record each, holding many things (limits, a history of ticks). The server
+   keeps the newest whole record, so these are sent only after a pull has merged
+   the server's copy into ours. */
+const PULL_FIRST = ['profile', 'limits', 'medLogs', 'checklist'];
 const sendable = list => list.filter(x => !PULL_FIRST.includes(x.entity));
 
 /** Pure status: {state, pending, lastSyncAt, error}. state ∈
@@ -182,7 +183,8 @@ export function createEngine(deps) {
   async function mergeRemote(records) {
     const by = groupByEntity(records);
     for (const entity of Object.keys(by)) {
-      const { list, changed } = merge(store.syncRecords(entity), by[entity], now());
+      const outboxIds = new Set(outbox.load().filter(o => o.entity === entity).map(o => o.id));
+      const { list, changed } = merge(store.syncRecords(entity), by[entity], now(), outboxIds);
       if (changed) store.applySyncRecords(entity, list);
       await yieldFn();
     }

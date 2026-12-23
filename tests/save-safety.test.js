@@ -64,7 +64,7 @@ const paired = async (o, skewA, skewB) => {
 };
 
 export async function runSaveSafetyTests() {
-  try { await limits(); fullStorage(); await fullSync(); await oneCycle(); }
+  try { await limits(); await ticks(); fullStorage(); await fullSync(); await oneCycle(); }
   finally { Date.now = realNow; globalThis.localStorage = realLS; }
 }
 
@@ -147,6 +147,71 @@ async function limits() {
     b.on(() => S.importAll({ ...S.exportAll(), profile: { ...S.getProfile(), allowanceMl: 900 } })); b.save({ name: 'R' }); await b.sync(); await a.sync();
     const v = [a.get().allowanceMl, b.get().allowanceMl].join();
     test('a backup the user restores still replaces everything', () => eq(v, '900,900'));
+  }
+}
+
+async function ticks() {
+  suite('ticks on two phones');
+  const med = (ph, id) => ph.on(() => S.toggleMedicationTaken(id));
+  const chk = (ph, id) => ph.on(() => S.toggleChecklistItem(id));
+  const open = ph => ph.on(() => S.getTodayChecklist());
+  const meds = ph => ph.on(() => Object.entries(S.todayMedLogs()).filter(([, v]) => v).map(([k]) => k.split('_')[0]).sort().join());
+  const done = ph => ph.on(() => S.getTodayChecklist().filter(i => i.done).map(i => i.id).join());
+  const both = async (a, b) => { await a.sync(); await b.sync(); await a.sync(); return [meds(a), meds(b), done(a), done(b)].join(' '); };
+
+  for (const [label, o] of [['sync op', {}], ['old server', { syncOp: false }]]) {
+    const { w, a, b } = await paired(o); open(a); open(b); await both(a, b);
+    med(a, 'med-1'); chk(a, 'chk-1'); med(b, 'med-2'); chk(b, 'chk-2');
+    const v = await both(a, b), left = [a, b].map(p => p.on(() => loadOutbox(p.ls).length)).join();
+    test(`(${label}) different ticks the same day: both phones keep all of them`, () => eq(v, 'med-1,med-2 med-1,med-2 chk-1,chk-2 chk-1,chk-2'));
+    test(`(${label}) all sent, no bookkeeping in it`, () => { eq(left, '0,0'); eq(w.sent.some(r => 'edits' in r.record), false); });
+  }
+  {
+    const { w, a } = await paired(); chk(a, 'chk-1'); med(a, 'med-1'); await a.sync();
+    const c = w.phone(); open(c); const v = await both(c, a);
+    test('opening the app on another phone does not clear ticks', () => eq(v, 'med-1 med-1 chk-1 chk-1'));
+  }
+  {
+    const { a, b } = await paired(); med(a, 'med-1'); chk(a, 'chk-1'); await both(a, b);
+    med(a, 'med-1'); chk(a, 'chk-1'); med(b, 'med-2'); chk(b, 'chk-2');
+    const v = await both(b, a);
+    test('taking a tick back stays taken back', () => eq(v, 'med-2 med-2 chk-2 chk-2'));
+  }
+  {
+    const { a, b } = await paired({}, 120000, 0); med(a, 'med-1'); med(a, 'med-2'); await both(a, b);
+    med(a, 'med-1'); const v = await both(a, b);
+    test('a tick taken back reaches a phone with nothing to send, clocks apart', () => eq(v.split(' ').slice(0, 2).join(), 'med-2,med-2'));
+  }
+  {
+    const { w, a, b } = await paired(); await both(a, b);
+    med(a, 'med-1'); await a.sync(); med(b, 'med-2'); w.expire(); await b.sync(); await a.sync();
+    const v = [meds(a), meds(b)].join(' ');
+    test('phone unused for a long time (full resync): ticks from both kept', () => eq(v, 'med-1,med-2 med-1,med-2'));
+  }
+  {
+    const w = world(), a = w.phone(), b = w.phone(); a.save({ name: 'A' }); b.save({ name: 'A' });
+    med(a, 'med-1'); med(b, 'med-2'); const v = await both(a, b);
+    test('ticks made before the first sign-in are joined', () => eq(v.split(' ').slice(0, 2).join(' '), 'med-1,med-2 med-1,med-2'));
+  }
+  {
+    const { a, b } = await paired(); med(a, 'med-1'); await both(a, b); med(a, 'med-2'); await a.sync(); med(b, 'med-3');
+    b.on(() => { const m = JSON.parse(b.ls.getItem('skti.v1.rec_meta')); delete m.medLogs.edits; b.ls.setItem('skti.v1.rec_meta', JSON.stringify(m)); });
+    const v = await both(b, a);
+    test('unsent ticks from the version before this one are joined', () => eq(v.split(' ')[0], 'med-1,med-2,med-3'));
+  }
+  {
+    const w = world(), a = w.phone(); a.on(() => { S.saveMedication({ id: 'med-2', name: 'Amlodipine', dose: '10mg' }); S.deleteMedication('med-3'); }); await a.sync();
+    const b = w.phone(); b.on(() => S.getMedications()); await b.sync(); await a.sync();
+    const show = p => p.on(() => S.getMedications().map(m => m.id + m.dose.slice(0, 4)).sort().join()), va = show(a), vb = show(b);
+    test('a new phone\'s default medicines do not undo the patient\'s doses or deletions', () => { eq(va, 'med-1500m,med-210mg,med-4320m'); eq(vb, va); });
+  }
+  {
+    const w = world(), a = w.phone(); a.on(() => S.getMedications()); await a.sync();
+    const n = Object.keys(w.rows).filter(k => k.startsWith('medications')).length;
+    const row = L.viewRows('medications', w.rows['medications|med-1'].record, 'Ana', 'p@x');
+    test('default medicines still reach the clinic, without a 1970 date', () => { eq(n, 4); eq(row[0][0], ''); });
+    a.on(() => S.saveMedication({ id: 'med-2', dose: '10mg' })); const again = a.on(() => loadOutbox(a.ls).map(x => x.id).join());
+    test('editing one default medicine sends only that one', () => eq(again, 'med-2'));
   }
 }
 

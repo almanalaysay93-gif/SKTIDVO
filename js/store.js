@@ -4,6 +4,7 @@
    can migrate instead of wiping a patient's history.
    =================================================================== */
 
+import { blank, fieldsOf, isTicks } from './sync/merge.js';
 import { contentKey, newDeviceId, stableJson, stamp, stripMeta } from './sync/meta.js';
 import { enqueue, loadOutbox, saveOutbox } from './sync/queue.js';
 
@@ -105,8 +106,8 @@ function atomic(keys, fn) {
 }
 
 /** For writes nobody asked for (defaults, lookup cache): failing is fine. */
-function tryWrite(key, value) {
-  try { write(key, value); } catch (e) { if (!(e instanceof StorageError)) throw e; }
+function tryWrite(key, value, opts) {
+  try { write(key, value, opts); } catch (e) { if (!(e instanceof StorageError)) throw e; }
 }
 
 /* ---------- sync metadata layer (F-SYNC-01, migration v2) ----------
@@ -119,7 +120,8 @@ function tryWrite(key, value) {
    last sync (`edits`: {field: {at, base}}), so a merge can keep a newer value
    from another phone in every field this phone did not touch. No `edits` on a
    queued record = unknown (older app version, or a restored backup): the whole
-   record then wins or loses, as before. */
+   record then wins or loses, as before. Ticks need no such guess: they all
+   start open, so until the first sync nothing is noted for them. */
 
 const LIST_ENTITY = {
   [KEYS.weights]: 'weights', [KEYS.intake]: 'intake', [KEYS.sessions]: 'sessions',
@@ -132,7 +134,9 @@ const SINGLE_ENTITY = {
 };
 const FIELD_DEFAULTS = {
   [KEYS.profile]: DEFAULT_PROFILE,
-  [KEYS.dietLimits]: { current: null, pending: null, rules: {} }
+  [KEYS.dietLimits]: { current: null, pending: null, rules: {} },
+  [KEYS.medLogs]: {},
+  [KEYS.checklists]: {}
 };
 export const ENTITY_KEY = Object.fromEntries(
   [...Object.entries(LIST_ENTITY), ...Object.entries(SINGLE_ENTITY)].map(([k, e]) => [e, k]));
@@ -156,12 +160,14 @@ function mustQueue(entity, id) { if (!queue(entity, id)) throw new StorageError(
 function fieldEdits(key, entity, m, old, value, at) {
   const defaults = FIELD_DEFAULTS[key];
   if (!defaults) return undefined;
+  if (isTicks(entity) && !Number.isFinite(m?.syncedAt)) return undefined;
   const queued = !!m && loadOutbox(localStorage).some(x => x.entity === entity);
   if (queued && !m.edits) return undefined;
   const edits = queued ? { ...m.edits } : {};
-  const was = { ...defaults, ...old };
-  for (const f of Object.keys(value)) {
-    if (stableJson(was[f]) !== stableJson(value[f])) edits[f] = { at, base: edits[f] ? edits[f].base : was[f] ?? null };
+  const was = { ...fieldsOf(entity, defaults), ...fieldsOf(entity, old) };
+  for (const [f, v] of Object.entries(fieldsOf(entity, value))) {
+    const before = was[f] ?? blank(entity);
+    if (stableJson(before) !== stableJson(v)) edits[f] = { at, base: edits[f] ? edits[f].base : before };
   }
   return edits;
 }
@@ -175,8 +181,7 @@ function write(key, value, opts) {
   atomic([key, KEYS.recMeta, KEYS.outbox], () => writeAll(key, value, opts));
 }
 
-function writeAll(key, value, { clearSynced = false } = {}) {
-  const now = Date.now();
+function writeAll(key, value, { clearSynced = false, now = Date.now() } = {}) {
   if (LIST_ENTITY[key] && Array.isArray(value)) {
     const entity = LIST_ENTITY[key];
     const raw = readRaw(key, []);
@@ -187,7 +192,7 @@ function writeAll(key, value, { clearSynced = false } = {}) {
     for (const v of value) {
       const p = prev.get(v.id);
       seen.add(v.id);
-      if (p && !p.deleted && p.updatedAt && contentKey(p) === contentKey(v) && !clearSynced) {
+      if (p && !p.deleted && Number.isFinite(p.updatedAt) && contentKey(p) === contentKey(v) && !clearSynced) {
         out.push({ ...stripMeta(v), updatedAt: p.updatedAt, deviceId: p.deviceId, deleted: false,
                    ...(Number.isFinite(p.syncedAt) ? { syncedAt: p.syncedAt } : {}) });
         continue;
@@ -571,8 +576,10 @@ const DEFAULT_MEDS = [
 export function getMedications() {
   const list = read(KEYS.medications, null);
   if (list === null) {
-    tryWrite(KEYS.medications, DEFAULT_MEDS);
-    return DEFAULT_MEDS;
+    // Dated 0, not now: any copy the patient has edited or deleted is newer.
+    // The clinic's sheet shows 0 as no date.
+    tryWrite(KEYS.medications, DEFAULT_MEDS, { now: 0 });
+    return DEFAULT_MEDS.map(m => ({ ...m }));
   }
   return list;
 }
