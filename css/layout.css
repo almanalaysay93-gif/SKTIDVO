@@ -8,7 +8,7 @@
   padding: env(safe-area-inset-top) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
 .app-header__row { min-height: var(--bar-h); display: flex; align-items: center; gap: var(--s-2); }
-.app-header__badge { flex: 0 0 var(--ico-box); height: var(--ico-box); background: var(--fg); }
+.app-header__badge { flex: 0 0 var(--ico-box); height: var(--ico-box); }
 .app-header__badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .app-header__title { flex: 1 1 auto; overflow-wrap: anywhere; font-size: var(--t-sm); font-weight: var(--w-bold); }
 .app-header__sync {

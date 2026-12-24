@@ -45,4 +45,4 @@ strong, b { font-weight: var(--w-bold); }
 /* ---------- Loading splash ---------- */
 .splash { position: fixed; inset: 0; z-index: var(--z-splash); display: grid; place-items: center; background: var(--bg); }
 .splash.is-done { visibility: hidden; pointer-events: none; }
-.splash__logo { width: 120px; height: 120px; object-fit: contain; background: var(--fg); }
+.splash__logo { width: 120px; height: 120px; object-fit: contain; }

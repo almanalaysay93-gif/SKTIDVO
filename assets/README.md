@@ -5,9 +5,9 @@
 | File | What it is | Status |
 |---|---|---|
 | `spmc-logo.png` | SPMC (Southern Philippines Medical Center) seal | **you add** |
-| `skti-logo.png` | SKTI (Kidney and Transplant Institute) seal | **you add** |
+| `skti-logo.webp` | SKTI (Kidney and Transplant Institute) logo, round, transparent outside the ring; header and splash | present |
 | `skti-building.jpg` | Photo of the SKTI facility | present |
-| `logo.png` | Legacy low-res SPMC seal | present, superseded by `spmc-logo.png` |
+| `logo.png` | Legacy low-res SPMC seal | present, no longer used by the app |
 | `icon.svg` / `icon-maskable.svg` | Original app mark, not an official seal | present |
 
 Save the two seals as **square, transparent PNG, ≥256×256**, named exactly as
