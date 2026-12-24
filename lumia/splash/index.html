@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=480, height=480" />
+    <title>SKTIDVO loading loop</title>
+    <!-- HyperFrames source for assets/skti-loading.webp. 1.5 s seamless loop, 480 x 480, 30 fps.
+         The logo and its heartbeat are drawn by the app (css/base.css, css/motion.css). -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root { --ground: #000; --teal: #3fb0c2; --green: #6cb648; --track: #262626; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 480px; height: 480px; overflow: hidden; background: var(--ground); }
+      #root { position: absolute; inset: 0; background: var(--ground); }
+      #loader { position: absolute; inset: 0; }
+      #ring { position: absolute; inset: 0; width: 480px; height: 480px; fill: none; stroke-width: 10; }
+      #track { stroke: var(--track); }
+      #arc-teal { stroke: var(--teal); }
+      #arc-green { stroke: var(--green); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="1.5" data-width="480" data-height="480" data-fps="30">
+      <div id="loader" class="clip" data-start="0" data-duration="1.5" data-track-index="0">
+        <svg id="ring" viewBox="0 0 480 480" aria-hidden="true">
+          <circle id="track" cx="240" cy="240" r="172" />
+          <g id="arcs">
+            <circle id="arc-teal" cx="240" cy="240" r="172" pathLength="100" stroke-dasharray="8 92" />
+            <circle id="arc-green" cx="240" cy="240" r="172" pathLength="100" stroke-dasharray="8 92" transform="rotate(180 240 240)" />
+          </g>
+        </svg>
+      </div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // The first and last states match, so the loop has no seam.
+      tl.fromTo("#arcs", { rotation: -90, svgOrigin: "240 240" }, { rotation: 270, svgOrigin: "240 240", duration: 1.5, ease: "none" }, 0);
+      tl.fromTo("#arc-teal, #arc-green", { attr: { "stroke-dasharray": "8 92" } }, { attr: { "stroke-dasharray": "34 66" }, duration: 0.75, ease: "sine.inOut" }, 0);
+      tl.to("#arc-teal, #arc-green", { attr: { "stroke-dasharray": "8 92" }, duration: 0.75, ease: "sine.inOut" }, 0.75);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

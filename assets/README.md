@@ -7,6 +7,7 @@
 | `spmc-logo.png` | SPMC (Southern Philippines Medical Center) seal | **you add** |
 | `skti-logo.webp` | SKTI (Kidney and Transplant Institute) logo, round, transparent outside the ring; header and splash | present |
 | `skti-building.jpg` | Photo of the SKTI facility | present |
+| `skti-loading.webp` | Loading ring around the logo, animated. HyperFrames render of `lumia/splash/index.html`, lossless WebP | present |
 | `logo.png` | Legacy low-res SPMC seal | present, no longer used by the app |
 | `icon.svg` / `icon-maskable.svg` | Original app mark, not an official seal | present |
 

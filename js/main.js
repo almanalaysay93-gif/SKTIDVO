@@ -39,7 +39,8 @@ function wireBadge() {
   else img.addEventListener('error', drop, { once: true });
 }
 
-const SPLASH_MIN_MS = 700;   // keep the logo on screen long enough to be seen
+// One full turn of the loading ring; the still logo needs less.
+const SPLASH_MIN_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 1500;
 const splashStart = Date.now();
 function hideSplash() {
   const el = document.getElementById('splash');

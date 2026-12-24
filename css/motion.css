@@ -31,6 +31,10 @@
   .scrim { animation: fade-in var(--m-fade) ease-out; }
   .toast { animation: toast-up var(--m-fade) var(--m-ease); }
 
+  /* Loading: the ring is a HyperFrames render (source: lumia/splash), 1.5s per turn.
+     The logo beats once per turn. Reduced motion shows the still logo only. */
+  .splash { background: var(--bg) url("../assets/skti-loading.webp") center / 240px 240px no-repeat; }
+  .splash__logo { animation: logo-beat 1.5s infinite; }
   .splash.is-done { opacity: 0; transition: opacity var(--m-fade) ease-out, visibility 0s var(--m-fade); }
 
   /* Five dots, only while a search is running. The right-hand dot leads. */
@@ -44,6 +48,13 @@
 @keyframes page-up {
   from { transform: translateY(85vh); }
   to   { transform: translateY(0); }
+}
+@keyframes logo-beat {
+  0%, 7%    { transform: scale(1); animation-timing-function: ease-out; }
+  16%       { transform: scale(1.06); animation-timing-function: ease-in-out; }
+  28%       { transform: scale(1); animation-timing-function: ease-out; }
+  36%       { transform: scale(1.035); animation-timing-function: ease-in-out; }
+  56%, 100% { transform: scale(1); }
 }
 @keyframes sheet-up {
   from { transform: translateY(200px); opacity: 0; }

@@ -6,6 +6,7 @@ Files: `css/motion.css` (tokens, animations, reduced-motion gate), `js/ui/motion
 |---|---|---|---|---|
 | Tilt | pointer down on any `button` or `[data-tilt]` | instant, 100ms return | shows which control was pressed | colour only |
 | Page rises from the bottom | `go()` to a different view | 400ms | shows a new page opened | none |
+| Loading ring + logo heartbeat | app opening | 1.5s loop, shown for at least one turn | the app is opening | still logo, 700ms |
 | Sheet up 200px, 8px overshoot; scrim fade | `openSheet()` | 350ms; 200ms | shows a layer on top | none |
 | Toast up 16px | `toast()` | 200ms | draws the eye to Undo | none |
 | Five dots | food search running | 2s loop | shows it is working | static dots |
