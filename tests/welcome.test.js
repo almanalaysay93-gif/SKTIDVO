@@ -1,9 +1,19 @@
 /* FR032/T070 sign-in page logic: first launch, dismissed state, signed-in. */
+import { readFileSync } from 'node:fs';
 import { suite, test, eq } from './harness.js';
 import * as S from '../js/store.js';
-import { shouldShowWelcome, welcomeSkip } from '../js/views/welcome.js';
+import { t } from '../js/i18n.js';
+import { esc } from '../js/ui/format.js';
+import { shouldShowWelcome, viewWelcome, welcomeSkip } from '../js/views/welcome.js';
 import { shouldShowLocalOnlyNote, statusLabel } from '../js/views/sync.js';
 import { offBusy } from '../js/views/diet.js';
+
+/** Signed-out page, rendered with or without the splash still on screen. */
+function page(splash) {
+  const had = globalThis.document;
+  globalThis.document = { getElementById: id => (splash && id === 'splash' ? {} : null) };
+  try { return viewWelcome(); } finally { if (had === undefined) delete globalThis.document; else globalThis.document = had; }
+}
 
 export function runWelcomeTests() {
   suite('welcome');
@@ -25,6 +35,24 @@ export function runWelcomeTests() {
     eq(to, 'today');
     eq('welcomeDismissed' in S.exportAll(), false);
     localStorage.clear();
+  });
+  test('building: moves only on the render behind the splash; reduced motion always gets the still', () => {
+    const still = 'assets/skti-building-3d-still.webp';
+    for (const [splash, src] of [[true, 'assets/skti-building-3d.webp'], [false, still]]) {
+      const html = page(splash);
+      eq(html.match(/<img src="([^"]+)"/)[1], src);
+      eq(html.match(/<source media="\(prefers-reduced-motion: reduce\)" srcset="([^"]+)"/)[1], still);
+    }
+  });
+  test('building: hidden while the splash is up, so its one move is not lost', () => {
+    const css = readFileSync(new URL('../css/motion.css', import.meta.url), 'utf8');
+    eq(/^\s*#splash ~ \.shell \.welcome__hero \{ visibility: hidden; \}/m.test(css), true);
+  });
+  test('signed out: building, languages, value, sign-in, skip, privacy, in that order', () => {
+    const html = page(false);
+    eq(html.match(/data-lang="/g).length, 3);
+    const at = ['<picture', 'data-lang="', esc(t('welcome.value')), 'data-sync="signin"', 'id="btnWelcomeSkip"', 'data-sync="privacy"'].map(s => html.indexOf(s));
+    eq(at.includes(-1), false); eq(at.join(), [...at].sort((a, b) => a - b).join());
   });
   test('A027 retirePin removes legacy skti.v1.clinician, idempotent', () => {
     localStorage.setItem('skti.v1.clinician', '{"salt":"a","hash":"b"}');

@@ -35,6 +35,8 @@
      The logo beats once per turn. Reduced motion shows the still logo only. */
   .splash { background: var(--bg) url("../assets/skti-loading.webp") center / 240px 240px no-repeat; }
   .splash__logo { animation: logo-beat 1.5s infinite; }
+  /* A hidden image does not start: the building waits until the splash is removed. */
+  #splash ~ .shell .welcome__hero { visibility: hidden; }
   .splash.is-done { opacity: 0; transition: opacity var(--m-fade) ease-out, visibility 0s var(--m-fade); }
 
   /* Five dots, only while a search is running. The right-hand dot leads. */

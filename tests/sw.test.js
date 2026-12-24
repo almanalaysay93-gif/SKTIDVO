@@ -16,9 +16,9 @@ function walk(dir) {
   return out;
 }
 
-/** Run the real install and activate handlers over fake caches holding v40. */
+/** Run the real install and activate handlers over fake caches holding v41. */
 async function update(src, failing) {
-  const stores = new Map([['sktidvo-v40', new Set(['old'])]]), on = {}, urlOf = r => r.url ?? r;
+  const stores = new Map([['sktidvo-v41', new Set(['old'])]]), on = {}, urlOf = r => r.url ?? r;
   const fetchFile = async r => { if (urlOf(r) === failing) throw new TypeError('network'); return { ok: true, clone() { return this; } }; };
   const cache = set => ({
     put: async r => { set.add(urlOf(r)); },
@@ -35,7 +35,7 @@ async function update(src, failing) {
   let installed = true;
   try { await run('install'); } catch { installed = false; }
   if (installed) await run('activate');   // the browser activates only after a good install
-  return { installed, old: stores.get('sktidvo-v40')?.size ?? 0, now: stores.get('sktidvo-v41')?.size ?? 0 };
+  return { installed, old: stores.get('sktidvo-v41')?.size ?? 0, now: stores.get('sktidvo-v42')?.size ?? 0 };
 }
 
 export async function runSwTests() {
@@ -52,7 +52,7 @@ export async function runSwTests() {
     eq(good.installed, true); eq(good.now, shell.length); eq(good.old, 0);
   });
 
-  test('cache name bumped to sktidvo-v41', () => eq(/const CACHE = 'sktidvo-v41'/.test(src), true));
+  test('cache name bumped to sktidvo-v42', () => eq(/const CACHE = 'sktidvo-v42'/.test(src), true));
   test('SHELL has ./, index.html, manifest', () => {
     eq(shell.includes('./'), true); eq(has('index.html'), true); eq(has('manifest.webmanifest'), true);
   });
@@ -73,6 +73,23 @@ export async function runSwTests() {
     const used = walk('css/').flatMap(f => [...read(f).matchAll(/url\("?\.\.\/(assets\/[^")]+)/g)].map(m => m[1]));
     eq(used.includes('assets/skti-loading.webp'), true);
     eq(used.filter(f => !has(f)).join(), '');
+  });
+  test('SHELL lists every asset used by js', () => {
+    const used = walk('js/').filter(f => f.endsWith('.js')).flatMap(f => [...read(f).matchAll(/assets\/[\w./-]+\.\w+/g)].map(m => m[0]));
+    eq(used.includes('assets/skti-building-3d-still.webp'), true);
+    eq(used.filter(f => !has(f)).join(), '');
+  });
+  test('welcome building: plays once, 1.4 to 1.5 s, 200 KB at most with its still', () => {
+    const [anim, still] = ['', '-still'].map(s => readFileSync(new URL(`assets/skti-building-3d${s}.webp`, root)));
+    let loops = null, ms = 0;
+    for (let at = 12; at + 8 <= anim.length;) {   // RIFF chunks: 4-byte name, 4-byte size, data padded to even
+      const id = anim.toString('latin1', at, at + 4), size = anim.readUInt32LE(at + 4);
+      if (id === 'ANIM') loops = anim.readUInt16LE(at + 12);
+      if (id === 'ANMF') ms += anim.readUIntLE(at + 20, 3);
+      at += 8 + size + size % 2;
+    }
+    eq(loops, 1); eq(ms >= 1400 && ms <= 1500, true, ms + ' ms ');
+    eq(anim.length + still.length <= 200 * 1024, true, anim.length + still.length + ' bytes ');
   });
   test('SHELL lists assets referenced by index.html and manifest', () => {
     const refs = new Set([...read('index.html').matchAll(/(assets\/[\w.-]+)/g), ...read('manifest.webmanifest').matchAll(/(assets\/[\w.-]+)/g)].map(m => m[1]));

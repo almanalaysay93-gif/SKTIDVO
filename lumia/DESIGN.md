@@ -8,7 +8,7 @@ Check colours with `node lumia/contrast.mjs css/tokens.css`. Sizes are starting 
 **Fixed rules**
 1. Radius 0. No `box-shadow`, gradient, `backdrop-filter`, `text-shadow` or blur anywhere. Google's own button and the round SKTI seal artwork are the only exceptions.
 2. Text is white on black. 18px body text never sits on a section colour. Tiles carry only names, numbers and short labels.
-3. Red, crimson, orange, amber and yellow appear only in warnings and errors.
+3. Red, crimson, orange, amber and yellow appear only in warnings and errors. One exception: the orange bands on the 3D building on the welcome page, because the real building has them.
 4. Every warning has icon + text. Never shorten, clip or lowercase it.
 5. One primary (filled) button per screen or sheet.
 6. No text is cut with an ellipsis. It wraps and the box grows.
@@ -267,7 +267,7 @@ The legend uses the same shapes. Set `--accent: var(--sec-calendar)` on this car
 
 ### Splash, welcome, install, Google
 - **Splash**: black, 120px seal on a white square, centred. `theme-color`, manifest `background_color` and `theme_color` become `#000000`; `color-scheme` meta becomes `dark`.
-- **Welcome gate**: no header controls or app bar. Order: title, value line, building photo (full width, 16:10, no border), language boxes, primary sign-in, ghost skip, privacy line and link. Offline: sign-in is disabled with its existing text. Left-aligned, 480px maximum.
+- **Welcome gate**: no header controls or app bar. Order: title, building (flat 3D model, 16:9, no border, on black), language boxes, value line, primary sign-in, ghost skip, privacy line and link. Offline: sign-in is disabled with its existing text. Left-aligned. Phones: one column, building to both screen edges. From 1200px, and on landscape tablets (from 768px) and phones: building left, the rest right (400px from 1200px).
 - **Google sign-in slot** (`.gis-slot`): the app uses its own primary button. If Google's button is ever rendered here, leave its look unchanged, centred, minimum 56px slot height, 24px from other buttons.
 - **Install popup**: a normal sheet. Primary `#btnInstallNow` when available, otherwise the hint; ghost `#btnInstallLater`.
 

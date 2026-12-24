@@ -8,6 +8,9 @@
 | `skti-logo.webp` | SKTI (Kidney and Transplant Institute) logo, round, transparent outside the ring; header and splash | present |
 | `skti-building.jpg` | Photo of the SKTI facility | present |
 | `skti-loading.webp` | Loading ring around the logo, animated. HyperFrames render of `lumia/splash/index.html`, lossless WebP | present |
+| `skti-building-3d.webp` | Welcome page: 3D model of the facility, rises and turns once. Render of `lumia/building/`, animated WebP | present |
+| `skti-building-3d-still.webp` | Its last frame, for reduced motion and later renders. Render of `lumia/building/` | present |
+| `skti-building-welcome.jpg` | Old welcome page photo | present, no longer used by the app |
 | `logo.png` | Legacy low-res SPMC seal | present, no longer used by the app |
 | `icon.svg` / `icon-maskable.svg` | Original app mark, not an official seal | present |
 

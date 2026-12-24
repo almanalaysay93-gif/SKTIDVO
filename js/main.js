@@ -139,7 +139,16 @@ export function boot() {
   addEventListener('offline', reWelcome);
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => { /* fine offline */ });
+    // After load: the worker downloads the whole app again, and on a slow first
+    // visit that would hold back the page's own pictures.
+    const register = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* fine offline */ });
+    if (document.readyState === 'complete') register();
+    else {
+      addEventListener('load', register, { once: true });
+      // A Google script that never answers holds back load: register anyway.
+      // A second call for the same worker does nothing.
+      setTimeout(register, 15000);
+    }
     // FR012: a new version took over. Only announce it when an old worker was
     // already in control — the first install also fires controllerchange
     // (clients.claim) and must stay silent.

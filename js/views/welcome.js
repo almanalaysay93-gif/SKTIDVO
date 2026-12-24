@@ -23,14 +23,18 @@ export function welcomeDue() {
 export function viewWelcome() {
   const online = navigator.onLine !== false;
   const user = gis.currentUser();
+  // The building moves once, when the app opens. Any later render gets its last frame.
+  const hero = document.getElementById('splash') ? 'assets/skti-building-3d.webp' : 'assets/skti-building-3d-still.webp';
   return `
   <div class="view welcome">
-    <p>${esc(t('welcome.value'))}</p>
-    <img class="welcome__hero" src="assets/skti-building-welcome.jpg"
-         alt="SPMC Kidney and Transplant Institute building" width="569" height="539">
+    <picture class="welcome__hero">
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/skti-building-3d-still.webp">
+      <img src="${hero}" alt="SPMC Kidney and Transplant Institute building" width="800" height="450">
+    </picture>
     <div class="seg" role="group" aria-label="${esc(t('settings.language'))}">
       ${LANGS.map(c => `<button type="button" data-lang="${c}" aria-pressed="${c === getLang()}">${esc(langName(c))}</button>`).join('')}
     </div>
+    <p>${esc(t('welcome.value'))}</p>
     ${user ? `<p class="banner">${icon('check-circle')}<span>${esc(t('sync.signedInAs').replace('{email}', user.email))}</span></p>
       <button type="button" class="btn btn--primary" data-go="today">${esc(t('welcome.continue'))}</button>` : `
     <button type="button" class="btn btn--primary" data-sync="signin" ${online ? '' : 'disabled aria-disabled="true"'}>

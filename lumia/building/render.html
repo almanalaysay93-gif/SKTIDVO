@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SKTI building renderer</title>
+<style>
+  @font-face { font-family: Selawik; font-weight: 600; src: url(/assets/fonts/selawksb.woff2); }
+  body { margin: 0; background: #000; }
+</style>
+<script type="module">
+import * as THREE from "/three/three.module.js"; // served by render.mjs from THREE_DIR
+import { createSktiBuildingModel } from "./skti-building.mjs";
+
+const W = 800, H = 450, SUPERSAMPLE = 4;
+const YAW_START = 59, YAW_END = 22, TURN_MS = 1400, RISE_MS = 1200;
+const HFOV = 20.5, DISTANCE = 6.27, EYE = 0.25, TARGET = 0.51;
+
+// CSS cubic-bezier(x1, y1, x2, y2), solved by bisection.
+const bezier = (x1, y1, x2, y2) => (x) => {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(x1, x2, mid) < x) lo = mid; else hi = mid;
+  }
+  return at(y1, y2, lo);
+};
+const turn = bezier(0.45, 0, 0.15, 1), rise = bezier(0.33, 1, 0.68, 1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W * SUPERSAMPLE, H * SUPERSAMPLE);
+renderer.setClearColor("#000");
+document.body.append(renderer.domElement);
+
+await document.fonts.load("600 100px Selawik");
+const model = createSktiBuildingModel(THREE);
+const scene = new THREE.Scene();
+scene.add(model);
+
+const halfW = DISTANCE * Math.tan((HFOV * Math.PI) / 360), halfH = (halfW * H) / W;
+const camera = new THREE.PerspectiveCamera((2 * Math.atan(halfH / DISTANCE) * 180) / Math.PI, W / H, 3, 10);
+camera.position.set(0, EYE, DISTANCE);
+
+// The lens shift keeps verticals parallel. The rise uses it too: the picture moves in screen Y, with no change of perspective.
+function pose(yaw, below) {
+  model.rotation.y = (yaw * Math.PI) / 180;
+  camera.projectionMatrix.elements[9] = (TARGET - EYE) / halfH + (2 * below) / H;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  scene.updateMatrixWorld();
+  camera.updateMatrixWorld();
+}
+
+// Distance in output pixels from the highest point to the image's bottom edge.
+function heightAboveEdge() {
+  let top = -1;
+  const v = new THREE.Vector3();
+  model.traverse((o) => {
+    const p = o.geometry?.attributes.position;
+    for (let i = 0; p && i < p.count; i++) top = Math.max(top, v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).project(camera).y);
+  });
+  return ((top + 1) / 2) * H;
+}
+pose(YAW_START, 0);
+const hidden = heightAboveEdge() + 2; // frame 0 is pure black
+
+window.drawFrame = (ms) => {
+  const yaw = YAW_START + (YAW_END - YAW_START) * turn(ms / TURN_MS);
+  pose(yaw, hidden * (1 - rise(ms / RISE_MS)));
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL("image/png");
+};
+window.ready = true;
+</script>
