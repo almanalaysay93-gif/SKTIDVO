@@ -5,7 +5,8 @@
    it would break the fixed app bar, sheets and toasts. */
 :root {
   --m-ease: cubic-bezier(.16, .912, .325, 1);   /* Windows Phone ExponentialEase 6, out */
-  --m-page: 350ms;
+  --m-page: 400ms;
+  --m-page-ease: cubic-bezier(.22, 1, .36, 1);  /* softer start, so the rise can be seen */
   --m-sheet: 350ms;
   --m-fade: 200ms;      /* scrim, toast, splash */
   --m-return: 100ms;    /* tilt release; read by js/ui/motion.js */
@@ -19,8 +20,10 @@
     transform: perspective(var(--m-depth)) translateZ(var(--tz)) rotateX(var(--rx)) rotateY(var(--ry)) !important;
   }
 
-  /* Page: turnstile hinged on the left edge. Added by enterView() only. */
-  .view.is-entering { transform-origin: 0 40vh; animation: turnstile-in var(--m-page) var(--m-ease); }
+  /* Page: rises from the bottom. Added by enterView() only.
+     No 3D tilt: WebKit test builds draw a tilted page skewed. */
+  .view.is-entering { animation: page-up var(--m-page) var(--m-page-ease); }
+  .shell:has(.is-entering) { overflow-y: clip; }   /* no scrollbar while the page is below the screen */
 
   /* The solid shadow fills the 8px gap under the sheet during the overshoot.
      At rest it is below the screen. */
@@ -38,9 +41,9 @@
   .dots i:nth-child(1) { animation-delay: 480ms; }
 }
 
-@keyframes turnstile-in {
-  from { transform: perspective(var(--m-depth)) rotateY(80deg); }
-  to   { transform: perspective(var(--m-depth)) rotateY(0deg); }
+@keyframes page-up {
+  from { transform: translateY(85vh); }
+  to   { transform: translateY(0); }
 }
 @keyframes sheet-up {
   from { transform: translateY(200px); opacity: 0; }

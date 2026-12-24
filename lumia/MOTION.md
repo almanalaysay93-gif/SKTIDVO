@@ -5,7 +5,7 @@ Files: `css/motion.css` (tokens, animations, reduced-motion gate), `js/ui/motion
 | Motion | Trigger | Time | Why | Reduced motion |
 |---|---|---|---|---|
 | Tilt | pointer down on any `button` or `[data-tilt]` | instant, 100ms return | shows which control was pressed | colour only |
-| Turnstile from the left edge | `go()` to a different view | 350ms | shows a new page opened | none |
+| Page rises from the bottom | `go()` to a different view | 400ms | shows a new page opened | none |
 | Sheet up 200px, 8px overshoot; scrim fade | `openSheet()` | 350ms; 200ms | shows a layer on top | none |
 | Toast up 16px | `toast()` | 200ms | draws the eye to Undo | none |
 | Five dots | food search running | 2s loop | shows it is working | static dots |
