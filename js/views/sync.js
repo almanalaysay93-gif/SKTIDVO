@@ -7,6 +7,7 @@
    =================================================================== */
 
 import { call } from '../sync/api.js';
+import * as L from '../limits.js';
 import * as S from '../store.js';
 import { t } from '../i18n.js';
 import { configured, engine, getRole, gis, lastEmail, setRole, signOut } from '../sync/client.js';
@@ -282,65 +283,172 @@ async function loadPatients() {
 
 const LIMIT_KEYS = [['na', 'mg'], ['k', 'mg'], ['p', 'mg'], ['protein', 'g'], ['fluid', 'ml']];
 
-async function openPatient(email) {
+const RULE_LABS = ['', ...L.LAB_KEYS];
+
+function rulesForm(rules) {
+  const n = (id, label, v) => `<div class="field"><label for="${id}">${esc(t(label))}</label>
+    <input class="input" id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v ?? '')}"></div>`;
+  return L.MINERALS.map(k => {
+    const r = rules[k] || {};
+    return `<fieldset class="rule"><legend>${esc(t('diet.' + k))}</legend>
+      ${n(`r-${k}-base`, 'rules.base', r.base)}
+      <div class="field"><label for="r-${k}-lab">${esc(t('rules.ifLab'))}</label>
+        <select class="input" id="r-${k}-lab">${RULE_LABS.map(l => `<option value="${l}" ${(r.lab || '') === l ? 'selected' : ''}>${esc(t(l ? 'lab.' + l : 'rules.none'))}</option>`).join('')}</select></div>
+      <div class="field-row">${n(`r-${k}-thr`, 'rules.over', r.threshold)}${n(`r-${k}-then`, 'rules.then', r.then)}</div>
+    </fieldset>`;
+  }).join('') + n('r-gpk', 'rules.gPerKg', rules.protein?.gPerKg);
+}
+
+function readRules(sheet) {
+  const q = id => sheet.querySelector('#' + id);
+  const n = id => { const raw = q(id).value.trim(); const v = Number(raw); return raw === '' || !Number.isFinite(v) || v < 0 ? null : v; };
+  const rules = {};
+  for (const k of L.MINERALS) rules[k] = { base: n(`r-${k}-base`), lab: q(`r-${k}-lab`).value, threshold: n(`r-${k}-thr`), then: n(`r-${k}-then`) };
+  rules.protein = { gPerKg: n('r-gpk') };
+  return rules;
+}
+
+/** Suggested numbers, each with the reason it was chosen. */
+function suggestionHtml(sg, rules, profile) {
+  const why = (k, r) => k === 'protein'
+    ? (r.value == null ? t('sug.noWeight') : fill(t('sug.weight'), { g: rules.protein.gPerKg, kg: profile.dryWeightKg }))
+    : fill(t('sug.' + r.why), { lab: r.lab ? t('lab.' + r.lab) : '', v: r.labValue, x: r.threshold });
+  const note = key => `<p class="hint">${icon('info')} ${esc(t(key))}</p>`;
+  return `
+    <p class="hint">${esc(sg.lab ? fill(t('sug.basedOn'), { date: sg.lab.date }) : t('sug.noLab'))}</p>
+    ${LIMIT_KEYS.filter(([k]) => sg.rows[k]).map(([k, u]) => {
+      const r = sg.rows[k];
+      return `<div class="sug"><div class="sug__head"><span>${esc(t('diet.' + k))}</span><b class="tnum">${r.value == null ? '—' : `${esc(r.value)} ${u}`}</b></div>
+        <p class="hint">${r.why === 'high' || r.why === 'low' ? icon('alert') + ' ' : ''}${esc(why(k, r))}</p></div>`;
+    }).join('')}
+    ${sg.proteinClash ? note('sug.clash') : ''}
+    ${note('sug.proteinNote')}
+    <p class="hint">${icon('info')} ${esc(fill(t('sug.fluidNote'), { ml: profile.allowanceMl ?? '—' }))}</p>`;
+}
+
+const SOURCES = [
+  ['KDOQI Nutrition in CKD, 2020 update', 'https://doi.org/10.1053/j.ajkd.2020.05.006'],
+  ['EBPG Guideline on Nutrition, 2007', 'https://doi.org/10.1093/ndt/gfm020'],
+  ['K/DOQI Bone Metabolism, 2003 (3.2, 4.1)', 'https://kidneyfoundation.cachefly.net/professionals/KDOQI/guidelines_bone/guide4.htm']
+];
+
+/** sign: the signature already written for this patient; never carried to another. */
+async function openPatient(email, sign = null) {
   if (!navigator.onLine) { toastError(t('clin.needOnline')); return; }
   let recs;
   try { recs = (await engine.call('patientRecords', { email })).records || []; }
   catch (e) { toastError(e && e.status === 403 ? t('clin.forbidden') : t('sync.failed')); return; }
   const labs = recs.filter(r => r.entity === 'labs').map(r => r.record).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const profile = (recs.find(r => r.entity === 'profile') || {}).record?.value || {};
   const lim = (recs.find(r => r.entity === 'limits') || {}).record || { id: 'limits', value: {} };
   const v = lim.value || {};
   const set = v.pending || v.current || {};
+  // Only rules saved inside an approval count: v.rules can be written by the patient's phone.
+  const rules0 = v.current?.rules || L.REFERENCE_RULES;
   const num = x => (x == null ? '' : esc(x));
   openSheet({
     title: email,
     body: `
+      <h3 class="sub-title">${esc(t('sign.title'))}</h3>
+      <p class="hint">${esc(t('sign.hint'))}</p>
+      <div class="field"><label for="signName">${esc(t('sign.name'))}</label>
+        <input class="input" id="signName" type="text" autocomplete="off" maxlength="80" aria-describedby="signErr" value="${esc(sign?.signedName ?? '')}"></div>
+      <div class="field"><label for="signRole">${esc(t('sign.role'))}</label>
+        <select class="input" id="signRole" aria-describedby="signErr"><option value="">${esc(t('sign.choose'))}</option>
+          ${L.SIGN_ROLES.map(r => `<option value="${r}" ${sign?.signedRole === r ? 'selected' : ''}>${esc(t('sign.' + r))}</option>`).join('')}</select></div>
+      <div class="err" id="signErr" role="alert" aria-live="polite"></div>
       <h3 class="sub-title">${esc(t('diet.labs'))}</h3>
       ${labs.length ? labs.map(l => `
         <div class="lab">
           <div class="lab__head"><strong class="tnum">${esc(l.date)}</strong>${statusChip(esc(l.status), esc(t('lab.' + l.status)))}</div>
-          <p class="lab__vals">${Object.entries(l.values || {}).filter(([, x]) => x != null).map(([k, x]) => `${esc(t('lab.' + k))} <b class="tnum">${esc(x)}</b>`).join(' · ')}</p>
+          <p class="lab__vals">${Object.entries(l.values || {}).filter(([, x]) => x != null).map(([k, x]) => `${esc(t('lab.' + k))} <b class="tnum">${esc(x)}</b>${l.units?.[k] ? ' ' + esc(l.units[k]) : ''}`).join(' · ')}</p>
+          ${l.status === 'approved' ? `<p class="hint">${esc(L.signer(l, t))}</p>` : ''}
           ${l.status === 'pending' ? `<div class="btn-pair">
             <button type="button" class="btn btn--ghost" data-clin="approve" data-entity="labs" data-id="${esc(l.id)}">${icon('check')}<span>${esc(t('clinic.approve'))}</span></button>
             <button type="button" class="btn btn--danger" data-clin="reject" data-entity="labs" data-id="${esc(l.id)}">${icon('x')}<span>${esc(t('clinic.reject'))}</span></button></div>` : ''}
         </div>`).join('') : `<p class="hint">${esc(t('diet.labsEmpty'))}</p>`}
       <h3 class="sub-title">${esc(t('rules.current'))}</h3>
-      <p class="hint">${v.current ? esc(fill(t('diet.approvedBy'), { name: v.current.approvedBy || '—', date: v.current.approvedAt ? fmtDate(v.current.approvedAt) : '—' })) : esc(t('rules.none2'))}</p>
-      ${v.pending ? `<p class="banner">${icon('info')}<span>${esc(t('rules.pendingTitle'))}</span></p>
-        <div class="btn-pair">
-          <button type="button" class="btn btn--ghost" data-clin="approve" data-entity="limits" data-id="limits">${icon('check')}<span>${esc(t('clinic.approve'))}</span></button>
-          <button type="button" class="btn btn--danger" data-clin="reject" data-entity="limits" data-id="limits">${icon('x')}<span>${esc(t('clinic.reject'))}</span></button></div>` : ''}
+      <p class="hint">${v.current ? esc(fill(t('diet.approvedBy'), { name: L.signer(v.current, t), date: v.current.approvedAt ? fmtDate(v.current.approvedAt) : '—' })) : esc(t('rules.none2'))}</p>
+      ${v.current ? `<p class="lab__vals">${LIMIT_KEYS.map(([k, u]) => `${esc(t('diet.' + k))} <b class="tnum">${v.current[k] == null ? '—' : `${esc(v.current[k])} ${u}`}</b>`).join(' · ')}</p>` : ''}
+      <h3 class="sub-title">${esc(t('sug.title'))}</h3>
+      <p class="hint">${esc(t('sug.hint'))}</p>
+      <div class="field" id="phosWrap" hidden><label for="clPhosUnit">${esc(t('phos.unit'))}</label>
+        <select class="input" id="clPhosUnit"><option value="">${esc(t('sign.choose'))}</option><option value="mg">mg/dL</option><option value="mmol">mmol/L</option></select></div>
+      <div id="sugBox" aria-live="polite"></div>
+      <button type="button" class="btn btn--ghost" data-clin="useSuggested">${icon('activity')}<span>${esc(t('sug.use'))}</span></button>
+      <details><summary>${esc(t('rules.edit'))}</summary>
+        <p class="hint">${esc(t('rules.hint'))}</p>${rulesForm(rules0)}</details>
+      <details><summary>${esc(t('sug.sources'))}</summary>
+        ${SOURCES.map(([n, u]) => `<p class="hint"><a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></p>`).join('')}</details>
       <h3 class="sub-title">${esc(t('clin.editLimits'))}</h3>
+      ${v.pending ? `<p class="banner">${icon('info')}<span>${esc(t('rules.pendingTitle'))}</span></p>
+        <button type="button" class="btn btn--danger" data-clin="reject" data-entity="limits" data-id="limits">${icon('x')}<span>${esc(t('clinic.reject'))}</span></button>` : ''}
       ${LIMIT_KEYS.map(([k, u]) => `<div class="field"><label for="cl_${k}">${esc(t('diet.' + k))} (${u})</label>
         <input class="input" id="cl_${k}" type="number" inputmode="decimal" min="0" step="any" value="${num(set[k])}"></div>`).join('')}
       <div class="err" id="clinErr" role="alert" aria-live="polite"></div>
       <button type="button" class="btn btn--primary" data-clin="saveLimits">${icon('check')}<span>${esc(t('clin.saveLimits'))}</span></button>`,
-    onMount: sheet => sheet.addEventListener('click', async e => {
-      const b = e.target.closest('[data-clin]');
-      if (!b || b.disabled) return;
-      b.disabled = true;
-      try {
-        if (b.dataset.clin === 'saveLimits') {
-          const next = {};
-          for (const [k] of LIMIT_KEYS) {
-            const raw = sheet.querySelector('#cl_' + k).value.trim();
-            const n = raw === '' ? null : Number(raw);
-            if (n !== null && (!Number.isFinite(n) || n < 0)) { $('#clinErr').innerHTML = `${icon('alert')}<span>${esc(t('common.required'))}</span>`; b.disabled = false; return; }
-            next[k] = n;
-          }
-          const rec = { ...lim, value: { ...v, current: { ...next, computedAt: Date.now() }, pending: null, rules: v.rules || {} },
-            updatedAt: Date.now(), deviceId: 'clinician', deleted: false };
-          await engine.call('clinicianEdit', { email, entity: 'limits', record: rec });
-        } else {
-          await engine.call('approve', { email, entity: b.dataset.entity, id: b.dataset.id, status: b.dataset.clin === 'approve' ? 'approved' : 'rejected' });
+    onMount: sheet => {
+      const q = sel => sheet.querySelector(sel);
+      let sg;
+      const paint = () => {
+        const rules = readRules(sheet);
+        sg = L.suggestForClinic(labs, rules, profile, q('#clPhosUnit').value);
+        q('#phosWrap').hidden = !sg.needUnit;
+        q('#sugBox').innerHTML = suggestionHtml(sg, rules, profile);
+      };
+      paint();
+      sheet.addEventListener('input', e => { if (e.target.closest('.rule, #r-gpk, #clPhosUnit')) paint(); });
+      const signature = () => {
+        const s = L.readSignature(q('#signName').value, q('#signRole').value);
+        const nameOk = !!L.readSignature(q('#signName').value, L.SIGN_ROLES[0]);
+        q('#signName').setAttribute('aria-invalid', String(!nameOk));
+        q('#signRole').setAttribute('aria-invalid', String(!q('#signRole').value));
+        q('#signErr').innerHTML = s ? '' : `${icon('alert')}<span>${esc(t('sign.required'))}</span>`;
+        if (!s) q(nameOk ? '#signRole' : '#signName').focus();
+        return s;
+      };
+      sheet.addEventListener('click', async e => {
+        const b = e.target.closest('[data-clin]');
+        if (!b || b.disabled) return;
+        const act = b.dataset.clin;
+        if (act === 'useSuggested') {
+          for (const [k, r] of Object.entries(sg.rows)) if (r.value != null) q('#cl_' + k).value = r.value;
+          q('#cl_na').focus();
+          toast(t('sug.filled'));
+          return;
         }
-        toast(t('clinic.done'));
-        openPatient(email);
-      } catch (err) {
-        b.disabled = false;
-        toastError(err && err.status === 403 ? t('clin.forbidden') : t('sync.failed'));
-      }
-    })
+        const s = act === 'reject' ? L.readSignature(q('#signName').value, q('#signRole').value) : signature();
+        if (!s && act !== 'reject') return;
+        b.disabled = true;
+        try {
+          if (act === 'saveLimits') {
+            const next = {};
+            for (const [k] of LIMIT_KEYS) {
+              const raw = q('#cl_' + k).value.trim();
+              const n = raw === '' ? null : Number(raw);
+              if (n !== null && (!Number.isFinite(n) || n < 0)) { $('#clinErr').innerHTML = `${icon('alert')}<span>${esc(t('common.required'))}</span>`; b.disabled = false; return; }
+              next[k] = n;
+            }
+            const rules = readRules(sheet);
+            if (JSON.stringify(rules) !== JSON.stringify(L.REFERENCE_RULES)) next.rules = rules;
+            const rec = { ...lim, value: { ...v, current: { ...next, ...s, labId: sg.lab?.id ?? null, computedAt: Date.now() }, pending: null, rules: v.rules || {} },
+              updatedAt: lim.updatedAt || Date.now(), deviceId: 'clinician', deleted: false };
+            await engine.call('clinicianEdit', { email, entity: 'limits', record: rec });
+          } else if (act === 'approve') {
+            // clinicianEdit, not approve: it keeps the written name with the lab.
+            const l = labs.find(x => x.id === b.dataset.id);
+            await engine.call('clinicianEdit', { email, entity: 'labs', record: { ...l, ...s, updatedAt: l.updatedAt || Date.now(), deviceId: 'clinician', deleted: false } });
+          } else {
+            await engine.call('approve', { email, entity: b.dataset.entity, id: b.dataset.id, status: 'rejected' });
+          }
+          toast(t(act === 'reject' ? 'clinic.rejected' : 'clinic.done'));
+          openPatient(email, s);
+        } catch (err) {
+          b.disabled = false;
+          toastError(err && err.status === 403 ? t('clin.forbidden') : t('sync.failed'));
+        }
+      });
+    }
   });
 }
 

@@ -12,8 +12,8 @@ Owner decisions from user (2026-11-08):
 ## Limits from labs + approval
 - Python script `tools/lab_ocr.py <image>` (free, pip-only: rapidocr-onnxruntime) transcribes a lab-result photo → `labs-YYYY-MM-DD.json`: `{date, source, values:{potassium, sodium, phosphorus, albumin, bun, creatinine, hemoglobin, calcium}, units, raw_text}`; missing values = null. Runs on a PC (phone cannot run Python). App imports that JSON.
 - App also allows manual lab entry.
-- Imported/entered labs are **pending** until approved. Approval = clinician PIN (set in Settings, stored hashed SHA-256 via SubtleCrypto). Approval records approver name + timestamp.
-- Compute: suggested daily limits from latest **approved** labs using **clinician-configured rules** (Settings): per nutrient, a base limit and optional "if lab X > threshold then limit = Y". Protein = g/kg × dry weight (g/kg clinician-set). Fluid limit = existing `allowanceMl`. No hardcoded clinical defaults: blank rule → no suggestion.
+- Imported/entered labs are **pending** until approved. Approval = clinician PIN (set in Settings, stored hashed SHA-256 via SubtleCrypto). Approval records approver name + timestamp. **Superseded (v43):** no PIN; approval happens on the clinic screen and needs the approver's written name and role.
+- Compute: suggested daily limits from latest **approved** labs using **clinician-configured rules** (Settings): per nutrient, a base limit and optional "if lab X > threshold then limit = Y". Protein = g/kg × dry weight (g/kg clinician-set). Fluid limit = existing `allowanceMl`. Blank rule → no suggestion. **Superseded (v43):** rules moved from patient Settings to the clinic approval screen and start from the published numbers in `diet-limit-sources.md`; nothing applies until a named doctor, nurse or dietitian saves it.
 - Suggested limits are pending until clinician approves (same PIN). Only approved limits drive the bars. Show "limits pending approval" state.
 
 ## Data (localStorage, store.js, namespace skti.v1.)

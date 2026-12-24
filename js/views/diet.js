@@ -1,6 +1,6 @@
 /* ===================================================================
    diet-view.js — Diet tab, Add-food sheet, custom foods, labs and the
-   clinician-approval / limit-rule settings.
+   read-only view of the clinic's approved limits.
 
    Shares app.js helpers through initDiet() so the sheet, toast and
    escaping behave exactly like the rest of the app. Events are handled
@@ -107,7 +107,7 @@ function viewDiet() {
     <div class="card">
       <div class="card__head">${icon('bowl')}<h2>${esc(t('diet.today'))}</h2></div>
       <div class="dnuts">${rows.map(bar).join('')}</div>
-      ${limits ? `<p class="hint">${esc(fill(t('diet.approvedBy'), { name: limits.approvedBy || '—', date: limits.approvedAt ? H.fmtDate(limits.approvedAt) : '—' }))}</p>` : ''}
+      ${limits ? `<p class="hint">${esc(fill(t('diet.approvedBy'), { name: L.signer(limits, t), date: limits.approvedAt ? H.fmtDate(limits.approvedAt) : '—' }))}</p>` : ''}
     </div>
 
     <button type="button" class="btn btn--primary" data-diet="add">${icon('plus')}<span>${esc(t('diet.add'))}</span></button>
@@ -183,7 +183,7 @@ function labsSection() {
         </div>
         <p class="lab__vals">${L.LAB_KEYS.filter(k => l.values[k] != null)
           .map(k => `${esc(t('lab.' + k))} <b class="tnum">${esc(l.values[k])}</b>${l.units?.[k] ? ' ' + esc(l.units[k]) : ''}`).join(' · ')}</p>
-        ${l.status !== 'pending' && l.approvedBy ? `<p class="hint">${esc(l.approvedBy)} · ${esc(H.fmtDate(l.approvedAt))}</p>` : ''}
+        ${l.status !== 'pending' && l.approvedBy ? `<p class="hint">${esc(L.signer(l, t))} · ${esc(H.fmtDate(l.approvedAt))}</p>` : ''}
         ${l.status === 'pending' ? `<p class="hint">${icon('info')} ${esc(t('clinic.needLogin'))}</p>` : ''}
       </div>`).join('') : `<p class="hint">${esc(t('diet.labsEmpty'))}</p>`}
     <div class="btn-pair">
@@ -573,6 +573,12 @@ function sheetLabManual() {
         <div class="err" id="lab-${k}-err" role="alert" aria-live="polite"></div>
       </div>`).join('')}
     </div>
+    <div class="field">
+      <label for="labPhosUnit">${esc(t('phos.unit'))}</label>
+      <select class="input" id="labPhosUnit">
+        <option value="">${esc(t('phos.unsure'))}</option><option>mg/dL</option><option>mmol/L</option>
+      </select>
+    </div>
     <p class="err" id="labErr" role="alert" aria-live="polite"></p>
     <button type="button" class="btn btn--primary" data-diet="lab-save">${icon('check')}<span>${esc(t('common.save'))}</span></button>`
   });
@@ -587,7 +593,7 @@ function saveManualLab() {
     values[k] = v ?? null;
   }
   try {
-    const lab = L.normalizeLabImport({ date: $id('labDate').value, values }, 'manual');
+    const lab = L.normalizeLabImport({ date: $id('labDate').value, values, units: values.phosphorus != null && $id('labPhosUnit').value ? { phosphorus: $id('labPhosUnit').value } : {} }, 'manual');
     S.addLab(lab);
     H.closeSheet();
     H.toast(t('diet.labImported'));
@@ -633,87 +639,8 @@ function importCsvFile(file) {
 }
 
 /* ===================================================================
-   Limit rules (clinician)
+   Approved limits (read only; the clinic sets them in views/sync.js)
    =================================================================== */
-
-function sheetRules() {
-  const { t, esc, icon } = H;
-  const rules = S.getDietLimits().rules || {};
-  const v = x => esc(x ?? '');
-  H.openSheet({
-    title: t('rules.title'),
-    body: `
-    <p class="hint">${esc(t('rules.hint'))}</p>
-    ${L.MINERALS.map(k => {
-      const r = rules[k] || {};
-      return `
-      <fieldset class="rule">
-        <legend>${esc(t('diet.' + k))}</legend>
-        <div class="field">
-          <label for="r-${k}-base">${esc(t('rules.base'))}</label>
-          <input class="input" id="r-${k}-base" type="number" inputmode="numeric" min="0" max="100000" value="${v(r.base)}">
-          <div class="err" id="r-${k}-base-err" role="alert" aria-live="polite"></div>
-        </div>
-        <div class="field">
-          <label for="r-${k}-lab">${esc(t('rules.ifLab'))}</label>
-          <select class="input" id="r-${k}-lab">
-            <option value="">${esc(t('rules.none'))}</option>
-            ${L.LAB_KEYS.map(l => `<option value="${l}" ${r.lab === l ? 'selected' : ''}>${esc(t('lab.' + l))}</option>`).join('')}
-          </select>
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label for="r-${k}-thr">${esc(t('rules.over'))}</label>
-            <input class="input" id="r-${k}-thr" type="number" inputmode="decimal" step="any" min="0" max="10000" value="${v(r.threshold)}">
-            <div class="err" id="r-${k}-thr-err" role="alert" aria-live="polite"></div>
-          </div>
-          <div class="field">
-            <label for="r-${k}-then">${esc(t('rules.then'))}</label>
-            <input class="input" id="r-${k}-then" type="number" inputmode="numeric" min="0" max="100000" value="${v(r.then)}">
-            <div class="err" id="r-${k}-then-err" role="alert" aria-live="polite"></div>
-          </div>
-        </div>
-      </fieldset>`;
-    }).join('')}
-    <div class="field">
-      <label for="r-gpk">${esc(t('rules.gPerKg'))}</label>
-      <input class="input" id="r-gpk" type="number" inputmode="decimal" step="0.1" min="0" max="5" value="${v(rules.protein?.gPerKg)}">
-      <div class="err" id="r-gpk-err" role="alert" aria-live="polite"></div>
-    </div>
-    <p class="hint">${esc(t('rules.fluidNote'))}</p>
-    <button type="button" class="btn btn--primary" data-diet="rules-save">${icon('check')}<span>${esc(t('common.save'))}</span></button>`
-  });
-}
-
-function saveRules() {
-  const rd = (id, max) => {
-    const v = H.readNumber($id(id), { min: 0, max, required: false });
-    return v === null ? NaN : v ?? null;
-  };
-  const rules = {};
-  for (const k of L.MINERALS) {
-    const base = rd(`r-${k}-base`, 100000), threshold = rd(`r-${k}-thr`, 10000), then = rd(`r-${k}-then`, 100000);
-    if ([base, threshold, then].some(Number.isNaN)) return;
-    rules[k] = { base, lab: $id(`r-${k}-lab`).value, threshold, then };
-  }
-  const gPerKg = rd('r-gpk', 5);
-  if (Number.isNaN(gPerKg)) return;
-  rules.protein = { gPerKg };
-  S.saveDietRules(rules);
-  H.closeSheet();
-  H.toast(H.t('settings.saved'));
-}
-
-function computeLimits() {
-  const { t } = H;
-  const d = S.getDietLimits();
-  const res = L.computeSuggestedLimits(S.getLabs(), d.rules, S.getProfile());
-  if (!L.hasAnyLimit(res)) { H.toastError(t('rules.nothing')); return; }
-  S.setPendingLimits(res);
-  lastNotes = res.notes;
-  H.toast(t('clinic.pending'));
-}
-let lastNotes = [];
 
 function limitTable(set) {
   const { t, esc } = H;
@@ -741,23 +668,16 @@ function settingsSection() {
       <p class="hint">${icon('shield')} ${esc(t('clinic.loginHint'))}</p>
     </div>
 
-    <h2 class="section-title">${esc(t('rules.title'))}</h2>
+    <h2 class="section-title">${esc(t('rules.current'))}</h2>
     <div class="card">
-      <p class="hint">${esc(t('rules.hint'))}</p>
-      <h3 class="sub-title">${esc(t('rules.current'))}</h3>
-      ${d.current ? limitTable(d.current) + `<p class="hint">${esc(fill(t('diet.approvedBy'), { name: d.current.approvedBy || '—', date: d.current.approvedAt ? H.fmtDate(d.current.approvedAt) : '—' }))}</p>`
+      ${d.current ? limitTable(d.current) + `<p class="hint">${esc(fill(t('diet.approvedBy'), { name: L.signer(d.current, t), date: d.current.approvedAt ? H.fmtDate(d.current.approvedAt) : '—' }))}</p>`
                   : `<p class="hint">${esc(t('rules.none2'))}</p>`}
       ${d.pending ? `
       <div class="pending">
         <h3 class="sub-title">${esc(t('rules.pendingTitle'))}</h3>
         ${limitTable(d.pending)}
-        ${lastNotes.map(n => `<p class="hint">${icon('info')} ${esc(fill(t('rules.missingLab'), { lab: t('lab.' + n.lab) }))} (${esc(t('diet.' + n.key))})</p>`).join('')}
         <p class="hint">${icon('info')} ${esc(t('clinic.needLogin'))}</p>
       </div>` : ''}
-      <div class="btn-pair">
-        <button type="button" class="btn btn--ghost" data-diet="rules-edit">${icon('edit')}<span>${esc(t('rules.edit'))}</span></button>
-        <button type="button" class="btn btn--ghost" data-diet="compute">${icon('activity')}<span>${esc(t('rules.compute'))}</span></button>
-      </div>
     </div>`;
 }
 
@@ -805,9 +725,6 @@ function onClick(e) {
     case 'lab-manual': return sheetLabManual();
     case 'lab-save': return saveManualLab();
     case 'del-lab': if (confirm(t('common.delete') + '?')) S.deleteLab(id); return;
-    case 'rules-edit': return sheetRules();
-    case 'rules-save': return saveRules();
-    case 'compute': return computeLimits();
   }
 }
 

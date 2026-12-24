@@ -16,9 +16,9 @@ function walk(dir) {
   return out;
 }
 
-/** Run the real install and activate handlers over fake caches holding v41. */
+/** Run the real install and activate handlers over fake caches holding v42. */
 async function update(src, failing) {
-  const stores = new Map([['sktidvo-v41', new Set(['old'])]]), on = {}, urlOf = r => r.url ?? r;
+  const stores = new Map([['sktidvo-v42', new Set(['old'])]]), on = {}, urlOf = r => r.url ?? r;
   const fetchFile = async r => { if (urlOf(r) === failing) throw new TypeError('network'); return { ok: true, clone() { return this; } }; };
   const cache = set => ({
     put: async r => { set.add(urlOf(r)); },
@@ -35,7 +35,7 @@ async function update(src, failing) {
   let installed = true;
   try { await run('install'); } catch { installed = false; }
   if (installed) await run('activate');   // the browser activates only after a good install
-  return { installed, old: stores.get('sktidvo-v41')?.size ?? 0, now: stores.get('sktidvo-v42')?.size ?? 0 };
+  return { installed, old: stores.get('sktidvo-v42')?.size ?? 0, now: stores.get('sktidvo-v43')?.size ?? 0 };
 }
 
 export async function runSwTests() {
@@ -52,7 +52,7 @@ export async function runSwTests() {
     eq(good.installed, true); eq(good.now, shell.length); eq(good.old, 0);
   });
 
-  test('cache name bumped to sktidvo-v42', () => eq(/const CACHE = 'sktidvo-v42'/.test(src), true));
+  test('cache name bumped to sktidvo-v43', () => eq(/const CACHE = 'sktidvo-v43'/.test(src), true));
   test('SHELL has ./, index.html, manifest', () => {
     eq(shell.includes('./'), true); eq(has('index.html'), true); eq(has('manifest.webmanifest'), true);
   });

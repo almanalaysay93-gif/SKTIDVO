@@ -271,7 +271,7 @@ export function migrateV2(now = Date.now()) {
     if (!Array.isArray(raw)) continue;
     const out = raw.filter(r => r && typeof r === 'object').map(r => {
       const base = entity === 'labs' && r.status === 'approved'
-        ? { ...r, status: 'pending', approvedBy: null, approvedAt: null } : r;
+        ? { ...r, status: 'pending', approvedBy: null, approvedAt: null, signedName: undefined, signedRole: undefined } : r;
       if (Number.isFinite(base.updatedAt) && typeof base.deviceId === 'string') return base;
       const { syncedAt, ...rest } = base;
       return { ...rest, updatedAt: Number.isFinite(r.ts) && r.ts > 0 ? r.ts : now,
@@ -958,9 +958,9 @@ function cleanDietLimits(d) {
    Every lab goes back to 'pending' and any approved limit set becomes the
    pending set (an already-pending set wins), so the clinic re-approves. */
 export function resetApprovals(labs, limits) {
-  const outLabs = labs.map(l => ({ ...l, status: 'pending', approvedBy: null, approvedAt: null }));
+  const outLabs = labs.map(({ signedName, signedRole, ...l }) => ({ ...l, status: 'pending', approvedBy: null, approvedAt: null }));
   const demoted = limits.current
-    ? (({ approvedBy, approvedAt, ...rest }) => rest)(limits.current) : null;
+    ? (({ approvedBy, approvedAt, signedName, signedRole, rules, ...rest }) => rest)(limits.current) : null;
   return { labs: outLabs, limits: { ...limits, current: null, pending: limits.pending || demoted } };
 }
 

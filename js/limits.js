@@ -3,9 +3,10 @@
    parsers the diet feature needs (custom-food CSV, lab-import JSON)
    and the clinician-PIN hash.
 
-   NO clinical defaults live here. Every number comes from rules the
-   clinician typed into Settings. A blank rule produces null, which the
-   UI shows as "no limit", never as a guessed value.
+   REFERENCE_RULES are published guideline numbers (docs/diet-limit-sources.md).
+   They only pre-fill the clinic's approval screen: nothing here reaches a
+   patient until a named doctor, nurse or dietitian saves it. A blank rule
+   produces null, which the UI shows as "no limit", never as a guessed value.
 
    Rule shape (per mineral key na | k | p):
      { base: number|null, lab: labKey|'', threshold: number|null, then: number|null }
@@ -64,6 +65,67 @@ export function computeSuggestedLimits(labs, rules, profile) {
   const fluid = num(profile && profile.allowanceMl);
   out.fluid = fluid !== null && fluid > 0 ? fluid : null;
   return out;
+}
+
+/* Sources and exact wording: docs/diet-limit-sources.md. Minerals mg/day;
+   thresholds: potassium mmol/L (= mEq/L), phosphorus mg/dL. */
+export const REFERENCE_RULES = {
+  na: { base: 2300, lab: '', threshold: null, then: null },
+  k: { base: 2730, lab: 'potassium', threshold: 6, then: 1950 },
+  p: { base: 1000, lab: 'phosphorus', threshold: 5.5, then: 800 },
+  protein: { gPerKg: 1.2 }
+};
+/** Below these a tighter diet could do harm: no number is suggested. */
+export const LAB_LOW = { potassium: 3.5, phosphorus: 3.5 };
+const PHOS_MGDL_PER_MMOL = 3.097;
+
+/** 'mg' | 'mmol' | '' — how a phosphorus result was written down. */
+export function phosUnit(lab) {
+  const u = String(lab?.units?.phosphorus || '');
+  return /mmol/i.test(u) ? 'mmol' : /mg\s*\/\s*dl/i.test(u) ? 'mg' : '';
+}
+
+/**
+ * Pure. Suggestions for the clinic screen from the newest approved lab.
+ * unit: the clinician's answer when the result carries no phosphorus unit.
+ * -> {lab, needUnit, proteinClash, rows:{na,k,p,protein: {value, why, lab, labValue, threshold}}}
+ * why: 'high' | 'ok' | 'low' | 'missing' | 'unit' | 'fixed' | 'weight'
+ */
+export function suggestForClinic(labs, rules, profile, unit = '') {
+  const found = latestApprovedLab(labs);
+  const lab = found && { ...found, values: { ...found.values } };
+  const raw = lab ? num(lab.values.phosphorus) : null;
+  const u = phosUnit(lab) || unit;
+  const needUnit = raw !== null && !phosUnit(lab);
+  if (raw !== null) lab.values.phosphorus = u === 'mg' ? raw : u === 'mmol' ? Math.round(raw * PHOS_MGDL_PER_MMOL * 10) / 10 : null;
+  const calc = computeSuggestedLimits(lab ? [lab] : [], rules, profile);
+  const rows = {};
+  for (const key of MINERALS) {
+    const r = rules?.[key] || {};
+    const cond = !!r.lab && num(r.threshold) !== null && num(r.then) !== null;
+    const v = cond && lab ? num(lab.values[r.lab]) : null;
+    const why = !cond ? 'fixed'
+      : v === null ? (r.lab === 'phosphorus' && raw !== null ? 'unit' : 'missing')
+      : v < (LAB_LOW[r.lab] ?? -Infinity) ? 'low'
+      : v > num(r.threshold) ? 'high' : 'ok';
+    rows[key] = { value: why === 'low' || why === 'unit' ? null : calc[key], why, lab: r.lab || '', labValue: v, threshold: num(r.threshold) };
+  }
+  rows.protein = { value: calc.protein, why: 'weight', lab: '', labValue: null, threshold: null };
+  // Food brings at least 10 mg phosphorus with each gram of protein (K/DOQI 2003).
+  const proteinClash = rows.p.value !== null && calc.protein !== null && calc.protein * 10 > rows.p.value;
+  return { lab: found, needUnit, proteinClash, rows };
+}
+
+/** The approver's signature, or null when the name or role is not usable. */
+export const SIGN_ROLES = ['doctor', 'nurse', 'dietitian'];
+export function readSignature(name, role) {
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return /\p{L}.*\p{L}/u.test(n) && SIGN_ROLES.includes(role) ? { signedName: n, signedRole: role } : null;
+}
+/** Who approved: the written name and role, or the account for older approvals. */
+export function signer(rec, t) {
+  if (!rec?.signedName) return rec?.approvedBy || '—';
+  return SIGN_ROLES.includes(rec.signedRole) ? `${rec.signedName} (${t('sign.' + rec.signedRole)})` : String(rec.signedName);
 }
 
 /** True when at least one limit is a number. */

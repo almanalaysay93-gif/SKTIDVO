@@ -140,6 +140,19 @@ export function runAppsScriptTests() {
     eq(e.value.current.k, 3); eq(e.value.current.approvedBy, 'c@x');
   });
 
+  test('written name: kept on clinic edits, never taken from a patient push', () => {
+    const sig = { signedName: 'Test Doctor', signedRole: 'doctor' };
+    const lim = L.clinicianEditRecord('limits', rec('limits', 1, { value: { current: { k: 3, ...sig } } }), 'c@x', NOW);
+    eq(lim.value.current.signedName, 'Test Doctor'); eq(lim.value.current.approvedBy, 'c@x');
+    const lab = L.clinicianEditRecord('labs', rec('l', 1, { values: { k: 1 }, ...sig }), 'c@x', NOW);
+    eq(lab.signedName, 'Test Doctor');
+    eq(L.forcePendingLabs('labs', { ...lab, signedName: 'Fake' }, false, lab).signedName, 'Test Doctor');
+    eq(L.forcePendingLabs('labs', { ...lab, values: { k: 2 } }, false, lab).signedName, undefined);
+    const forged = L.forcePendingLabs('limits', rec('limits', 2, { value: { current: { k: 9, ...sig }, pending: null } }), false, lim);
+    eq(forged.value.current, null); eq(forged.value.pending.signedName, undefined);
+    eq(L.forcePendingLabs('limits', lim, false, lim).value.current.signedName, 'Test Doctor');
+  });
+
   test('A039 retention: 1 year inactivity; sheet edit trusted as approved', () => {
     eq(L.retentionExpired(NOW - 366 * 86400e3, NOW), true);
     eq(L.retentionExpired(NOW - 364 * 86400e3, NOW), false);

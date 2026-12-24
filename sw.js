@@ -5,7 +5,7 @@
    Bump CACHE on every release or patients keep the old shell.
    =================================================================== */
 
-const CACHE = 'sktidvo-v42';
+const CACHE = 'sktidvo-v43';
 
 // Every module in the tree must be here (tests/sw.test.js checks it).
 const SHELL = [

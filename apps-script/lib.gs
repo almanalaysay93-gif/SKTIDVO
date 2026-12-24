@@ -112,6 +112,12 @@ function lww(a, b) {
 
 var APPROVAL_FIELDS = ['status', 'approvedBy', 'approvedAt'];
 
+/** The approver's written name and role follow the stored approval only. */
+function copySignature(from, to) {
+  ['signedName', 'signedRole'].forEach(function (k) { if (from[k]) to[k] = from[k]; else delete to[k]; });
+  return to;
+}
+
 function withoutApproval(r) {
   var o = {};
   for (var k in r) if (APPROVAL_FIELDS.indexOf(k) < 0 && k !== 'current' && k !== 'syncedAt' && k !== 'neverSynced') o[k] = r[k];
@@ -136,6 +142,7 @@ function forcePendingLabs(entity, rec, isClin, stored) {
     var keep = stored && stored.status === 'approved' && stable(withoutApproval(stored.values || {})) === stable(withoutApproval(rec.values || {}));
     if (keep) { out.status = 'approved'; out.approvedBy = stored.approvedBy; out.approvedAt = stored.approvedAt; }
     else { out.status = 'pending'; out.approvedBy = null; out.approvedAt = null; }
+    copySignature(keep ? stored : {}, out);
     return out;
   }
   var v = out.value || {};
@@ -143,7 +150,7 @@ function forcePendingLabs(entity, rec, isClin, stored) {
   if (v.current) {
     var same = sv && sv.current && stable(withoutApproval(sv.current)) === stable(withoutApproval(v.current));
     if (same) v.current = sv.current;
-    else { var c = withoutApproval(v.current); v.current = null; v.pending = v.pending || c; }
+    else { var c = copySignature({}, withoutApproval(v.current)); v.current = null; v.pending = v.pending || c; }
   }
   out.value = v;
   return out;

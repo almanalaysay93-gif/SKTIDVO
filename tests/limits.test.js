@@ -77,6 +77,52 @@ export function runLimitsTests() {
     eq(L.computeSuggestedLimits([], {}, { allowanceMl: 800 }).fluid, 800);
   });
 
+  suite('limits — clinic suggestions and signature');
+  const R = L.REFERENCE_RULES, P = { dryWeightKg: 60, allowanceMl: 1000 };
+  const sug = (values, units, unit, profile = P) => L.suggestForClinic([{ ...lab('a', '2026-10-01', values), units }], R, profile, unit);
+
+  test('reference numbers match docs/diet-limit-sources.md', () => {
+    const doc = R.na.base + '|' + [R.k.base, R.k.threshold, R.k.then] + '|' + [R.p.base, R.p.threshold, R.p.then] + '|' + R.protein.gPerKg;
+    eq(doc, '2300|2730,6,1950|1000,5.5,800|1.2');
+  });
+  test('high results -> lower limits; at the threshold -> usual', () => {
+    const h = sug({ potassium: 6.1, phosphorus: 5.6 }, { phosphorus: 'mg/dL' });
+    eq(h.rows.k.value, 1950); eq(h.rows.k.why, 'high'); eq(h.rows.p.value, 800); eq(h.rows.na.value, 2300); eq(h.rows.protein.value, 72);
+    const o = sug({ potassium: 6, phosphorus: 5.5 }, { phosphorus: 'mg/dL' });
+    eq(o.rows.k.value, 2730); eq(o.rows.p.value, 1000); eq(o.rows.p.why, 'ok');
+  });
+  test('low results -> no suggestion', () => {
+    const r = sug({ potassium: 3.4, phosphorus: 3 }, { phosphorus: 'mg/dL' });
+    eq(r.rows.k.value, null); eq(r.rows.k.why, 'low'); eq(r.rows.p.value, null);
+  });
+  test('phosphorus in mmol/L is converted (2.1 mmol/L = 6.5 mg/dL)', () => {
+    const r = sug({ phosphorus: 2.1 }, { phosphorus: 'mmol/L' });
+    eq(r.rows.p.labValue, 6.5); eq(r.rows.p.value, 800); eq(r.needUnit, false);
+  });
+  test('phosphorus without a unit -> asks, suggests nothing until answered', () => {
+    const r = sug({ phosphorus: 2.1 }, {});
+    eq(r.needUnit, true); eq(r.rows.p.value, null); eq(r.rows.p.why, 'unit');
+    eq(sug({ phosphorus: 2.1 }, {}, 'mmol').rows.p.value, 800); eq(sug({ phosphorus: 2.1 }, {}, 'mg').rows.p.why, 'low');
+  });
+  test('only approved labs count; the source lab is not changed', () => {
+    const l = { ...lab('a', '2026-10-01', { potassium: 7, phosphorus: 2 }, 'pending'), units: { phosphorus: 'mmol/L' } };
+    const r = L.suggestForClinic([l], R, P);
+    eq(r.lab, null); eq(r.rows.k.why, 'missing'); eq(r.rows.k.value, 2730);
+    const a = { ...l, status: 'approved' }; L.suggestForClinic([a], R, P); eq(a.values.phosphorus, 2);
+  });
+  test('warns when the phosphorus limit cannot fit the protein goal; no weight -> no protein number', () => {
+    const v = { phosphorus: 6 }, u = { phosphorus: 'mg/dL' };
+    eq(sug(v, u).proteinClash, false); eq(sug(v, u, '', { dryWeightKg: 80 }).proteinClash, true);
+    eq(sug(v, u, '', {}).rows.protein.value, null);
+  });
+  test('signature needs a written name and a known role', () => {
+    eq(L.readSignature('  Test   Nurse ', 'nurse').signedName, 'Test Nurse');
+    eq(L.readSignature('', 'nurse'), null); eq(L.readSignature('12', 'nurse'), null);
+    eq(L.readSignature('Test Nurse', ''), null); eq(L.readSignature('Test Nurse', 'patient'), null);
+    eq(L.signer({ signedName: 'Test Nurse', signedRole: 'nurse', approvedBy: 'c@x' }, k => k), 'Test Nurse (sign.nurse)');
+    eq(L.signer({ approvedBy: 'c@x' }, k => k), 'c@x');
+  });
+
   suite('limits — CSV and lab import');
 
   test('CSV parses rows, blanks become null', () => {
